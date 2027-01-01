@@ -87,6 +87,15 @@ public class MainActivity extends AppCompatActivity {
         title.setPadding(0, dp(4), 0, dp(8));
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
+        Button faceStudioButton = new Button(this);
+        faceStudioButton.setText("FACE STUDIO  ·  СОЗДАТЬ ПРОФИЛЬ ЛИЦА");
+        faceStudioButton.setAllCaps(false);
+        faceStudioButton.setTextSize(13);
+        faceStudioButton.setOnClickListener(v -> startActivity(new android.content.Intent(this, FaceStudioActivity.class)));
+        LinearLayout.LayoutParams studioParams = new LinearLayout.LayoutParams(-1, dp(48));
+        studioParams.bottomMargin = dp(10);
+        root.addView(faceStudioButton, studioParams);
+
         TextView connectionLabel = new TextView(this);
         connectionLabel.setText("ПОДКЛЮЧЕНИЕ К ПК");
         connectionLabel.setTextColor(Color.rgb(130, 155, 180));
