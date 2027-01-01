@@ -15,10 +15,10 @@
  <circle cx="150" cy="198" r="5" fill="#9a7bff"/>
 </g>
 <g fill="#f4f8ff" font-family="Arial,Helvetica,sans-serif">
- <text x="78" y="160" font-size="26" letter-spacing="7" fill="#8bdfff">REAL-TIME FACIAL CAPTURE</text>
- <text x="72" y="246" font-size="92" font-weight="700" letter-spacing="2">NEUROFACE</text>
- <text x="80" y="300" font-size="25" fill="#b9c9e6">Turn your Android camera into a face-tracking input.</text>
- <text x="80" y="344" font-size="19" fill="#91a8cc">MediaPipe · Face landmarks · Blendshapes · UDP streaming</text>
+ <text x="78" y="160" font-size="26" letter-spacing="7" fill="#8bdfff">inZOI CHARACTER COMPANION</text>
+ <text x="72" y="246" font-size="92" font-weight="700" letter-spacing="2">inZOI FACE STUDIO</text>
+ <text x="80" y="300" font-size="25" fill="#b9c9e6">Create your Zoi with your own facial proportions.</text>
+ <text x="80" y="344" font-size="19" fill="#91a8cc">Photo analysis · Face tracking · Android companion</text>
 </g>
 <rect x="78" y="370" width="174" height="4" rx="2" fill="url(#neon)"/>
 </svg>
