@@ -5,7 +5,7 @@
     <uses-feature android:name="android.hardware.camera.front" android:required="true" />
     <application
         android:allowBackup="false"
-        android:label="NEUROFACE"
+        android:label="inZOI Face Studio"
         android:icon="@drawable/ic_neuroface"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
