@@ -6,7 +6,6 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Size;
 import android.view.Gravity;
-import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -27,6 +26,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mediapipe.framework.image.MediaImageBuilder;
 import com.google.mediapipe.framework.image.MPImage;
 import com.google.mediapipe.tasks.core.BaseOptions;
+import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions;
 import com.google.mediapipe.tasks.vision.core.RunningMode;
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker;
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult;
@@ -37,7 +37,6 @@ import org.json.JSONObject;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-import java.nio.ByteBuffer;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -187,10 +186,11 @@ public class MainActivity extends AppCompatActivity {
             if (timestamp <= lastTimestamp) timestamp = lastTimestamp + 1;
             lastTimestamp = timestamp;
 
-            MPImage mpImage = new MediaImageBuilder(image.getImage())
-                    .setRotation(image.getImageInfo().getRotationDegrees())
+            MPImage mpImage = new MediaImageBuilder(image.getImage()).build();
+            ImageProcessingOptions processingOptions = ImageProcessingOptions.builder()
+                    .setRotationDegrees(image.getImageInfo().getRotationDegrees())
                     .build();
-            landmarker.detectAsync(mpImage, timestamp);
+            landmarker.detectAsync(mpImage, processingOptions, timestamp);
         } catch (Exception e) {
             runOnUiThread(() -> status.setText("Ошибка кадра: " + e.getMessage()));
         } finally {
