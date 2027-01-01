@@ -5,6 +5,8 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.util.Size;
@@ -38,6 +40,8 @@ import com.google.mediapipe.tasks.components.containers.NormalizedLandmark;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +50,7 @@ import java.util.concurrent.Executors;
 
 public class FaceStudioActivity extends AppCompatActivity {
     private static final int CAMERA_PERMISSION = 511;
+    private static final int GALLERY_REQUEST = 512;
     private PreviewView previewView;
     private TextView status;
     private TextView report;
@@ -59,6 +64,7 @@ public class FaceStudioActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         getWindow().setStatusBarColor(android.graphics.Color.rgb(12,16,27));
         getWindow().setNavigationBarColor(android.graphics.Color.rgb(12,16,27));
         cameraExecutor = Executors.newSingleThreadExecutor();
@@ -77,7 +83,8 @@ public class FaceStudioActivity extends AppCompatActivity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16),dp(8),dp(16),dp(10));
+        root.setFitsSystemWindows(true);
+        root.setPadding(dp(16),dp(16),dp(16),dp(12));
         root.setBackgroundColor(android.graphics.Color.rgb(12,16,27));
 
         TextView title = new TextView(this);
@@ -106,6 +113,14 @@ public class FaceStudioActivity extends AppCompatActivity {
         LinearLayout.LayoutParams captureParams = new LinearLayout.LayoutParams(-1,dp(48));
         captureParams.topMargin = dp(6);
         root.addView(captureButton,captureParams);
+
+        Button galleryButton = new Button(this);
+        galleryButton.setText("ЗАГРУЗИТЬ ИЗ ГАЛЕРЕИ");
+        galleryButton.setAllCaps(false);
+        galleryButton.setOnClickListener(v -> openGallery());
+        LinearLayout.LayoutParams galleryParams = new LinearLayout.LayoutParams(-1,dp(46));
+        galleryParams.topMargin = dp(4);
+        root.addView(galleryButton,galleryParams);
 
         status = new TextView(this);
         status.setText("Камера запускается…");
@@ -159,6 +174,47 @@ public class FaceStudioActivity extends AppCompatActivity {
                 status.setText("Ошибка камеры: " + e.getMessage());
             }
         }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void openGallery() {
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("image/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(Intent.createChooser(intent, "Выбери фотографии лица"), GALLERY_REQUEST);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != GALLERY_REQUEST || resultCode != RESULT_OK || data == null) return;
+        ArrayList<Uri> selected = new ArrayList<>();
+        if (data.getClipData() != null) {
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) selected.add(data.getClipData().getItemAt(i).getUri());
+        } else if (data.getData() != null) {
+            selected.add(data.getData());
+        }
+        int added = 0;
+        for (Uri uri : selected) {
+            try {
+                File imported = new File(getCacheDir(), "gallery_face_" + System.currentTimeMillis() + "_" + added + ".jpg");
+                try (InputStream input = getContentResolver().openInputStream(uri);
+                     FileOutputStream output = new FileOutputStream(imported)) {
+                    if (input == null) continue;
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                }
+                if (imported.length() > 0) {
+                    capturedPhotos.add(imported);
+                    added++;
+                } else imported.delete();
+            } catch (Exception e) {
+                android.util.Log.e("NEUROFACE", "Не удалось импортировать фото: " + uri, e);
+            }
+        }
+        status.setText("Добавлено из галереи: " + added + " · всего фото: " + capturedPhotos.size());
+        analyzeButton.setEnabled(capturedPhotos.size() >= 2);
     }
 
     private void capturePhoto() {
