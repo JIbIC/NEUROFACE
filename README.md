@@ -8,7 +8,7 @@
 
 **Захват мимики в реальном времени и анализ пропорций лица по фотографиям — прямо на Android.**
 
-[Скачать APK из последней сборки](https://github.com/JIbIC/NEUROFACE/actions) · [Исходный код](https://github.com/JIbIC/NEUROFACE) · [Сообщить об ошибке](https://github.com/JIbIC/NEUROFACE/issues)
+[⬇ Скачать готовый APK](https://github.com/JIbIC/NEUROFACE/releases/latest) · [Исходный код](https://github.com/JIbIC/NEUROFACE) · [Сообщить об ошибке](https://github.com/JIbIC/NEUROFACE/issues)
 
 </div>
 
@@ -88,16 +88,15 @@ PC receiver
 - не закрывай глаза и основные черты лица очками или волосами;
 - старайся сохранять одинаковое расстояние до камеры.
 
-## Скачать приложение
+## Скачать готовый APK
 
-Готовый APK создаётся автоматически через **GitHub Actions**.
+**Для обычных пользователей:** не нужно скачивать исходный код, устанавливать Android Studio или собирать приложение самостоятельно.
 
-1. Перейди на страницу [GitHub Actions](https://github.com/JIbIC/NEUROFACE/actions).
-2. Открой последний успешный запуск **Build NEUROFACE APK**.
-3. Внизу страницы найди раздел **Artifacts**.
-4. Скачай артефакт `NEUROFACE-debug`, распакуй ZIP и установи APK на Android.
+1. Открой страницу [NEUROFACE Releases](https://github.com/JIbIC/NEUROFACE/releases/latest).
+2. В разделе **Assets** скачай файл `app-debug.apk`.
+3. Открой APK на Android и подтверди установку. Если система попросит разрешить установку из этого источника, включи разрешение для используемого приложения (например, браузера).
 
-Если сборка завершилась ошибкой, используй предыдущий успешный артефакт, а не неудачный запуск.
+Новые версии будут автоматически собираться и прикрепляться к GitHub Release при публикации версии с тегом формата `v1.3.0`. Сборки из ветки `main` также доступны отдельно во вкладке [Actions](https://github.com/JIbIC/NEUROFACE/actions) как тестовые артефакты.
 
 ## Сборка из исходников
 
