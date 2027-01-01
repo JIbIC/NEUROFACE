@@ -61,6 +61,9 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        getWindow().setStatusBarColor(Color.rgb(12, 16, 27));
+        getWindow().setNavigationBarColor(Color.rgb(12, 16, 27));
+        if (android.os.Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         cameraExecutor = Executors.newSingleThreadExecutor();
         networkExecutor = Executors.newSingleThreadExecutor();
         buildUi();
@@ -75,26 +78,42 @@ public class MainActivity extends AppCompatActivity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(10), dp(18), dp(12));
+        root.setFitsSystemWindows(true);
+        root.setPadding(dp(18), dp(14), dp(18), dp(20));
         root.setBackgroundColor(Color.rgb(12, 16, 27));
 
         TextView title = new TextView(this);
         title.setText("NEUROFACE");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(25);
+        title.setTextSize(22);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(4), 0, dp(8));
+        title.setPadding(0, dp(2), 0, dp(12));
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
-        Button faceStudioButton = new Button(this);
-        faceStudioButton.setText("FACE STUDIO  ·  СОЗДАТЬ ПРОФИЛЬ ЛИЦА");
-        faceStudioButton.setAllCaps(false);
-        faceStudioButton.setTextSize(13);
-        faceStudioButton.setOnClickListener(v -> startActivity(new android.content.Intent(this, FaceStudioActivity.class)));
-        LinearLayout.LayoutParams studioParams = new LinearLayout.LayoutParams(-1, dp(48));
-        studioParams.bottomMargin = dp(10);
-        root.addView(faceStudioButton, studioParams);
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, dp(48));
+        tabsParams.bottomMargin = dp(14);
+        Button trackingTab = new Button(this);
+        trackingTab.setText("ОТСЛЕЖИВАНИЕ ЛИЦА");
+        trackingTab.setAllCaps(false);
+        trackingTab.setTextSize(11);
+        trackingTab.setTextColor(Color.WHITE);
+        trackingTab.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 150, 180)));
+        tabs.addView(trackingTab, new LinearLayout.LayoutParams(0, -1, 1f));
+        Button zoiTab = new Button(this);
+        zoiTab.setText("СОЗДАТЬ СВОЙ ZOI");
+        zoiTab.setAllCaps(false);
+        zoiTab.setTextSize(11);
+        zoiTab.setTextColor(Color.WHITE);
+        zoiTab.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(39, 49, 67)));
+        LinearLayout.LayoutParams zoiTabParams = new LinearLayout.LayoutParams(0, -1, 1f);
+        zoiTabParams.leftMargin = dp(8);
+        tabs.addView(zoiTab, zoiTabParams);
+        zoiTab.setOnClickListener(v -> startActivity(new android.content.Intent(this, FaceStudioActivity.class)));
+        root.addView(tabs, tabsParams);
 
         TextView connectionLabel = new TextView(this);
         connectionLabel.setText("ПОДКЛЮЧЕНИЕ К ПК");
