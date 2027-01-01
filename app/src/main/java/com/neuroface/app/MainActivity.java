@@ -83,13 +83,21 @@ public class MainActivity extends AppCompatActivity {
         root.setBackgroundColor(Color.rgb(12, 16, 27));
 
         TextView title = new TextView(this);
-        title.setText("NEUROFACE");
+        title.setText("inZOI FACE STUDIO");
         title.setTextColor(Color.WHITE);
         title.setTextSize(22);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, dp(2), 0, dp(12));
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ТВОЕГО ZOI");
+        subtitle.setTextColor(Color.rgb(130, 155, 180));
+        subtitle.setTextSize(10);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, 0, 0, dp(12));
+        root.addView(subtitle, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
