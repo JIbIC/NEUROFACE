@@ -3,6 +3,7 @@ package com.neuroface.app;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.util.Size;
 import android.view.Gravity;
@@ -23,7 +24,7 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.google.common.util.concurrent.ListenableFuture;
-import com.google.mediapipe.framework.image.MediaImageBuilder;
+import com.google.mediapipe.framework.image.BitmapImageBuilder;
 import com.google.mediapipe.framework.image.MPImage;
 import com.google.mediapipe.tasks.core.BaseOptions;
 import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions;
@@ -168,6 +169,7 @@ public class MainActivity extends AppCompatActivity {
                 ImageAnalysis analysis = new ImageAnalysis.Builder()
                         .setTargetResolution(new Size(640, 480))
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                         .build();
                 analysis.setAnalyzer(cameraExecutor, this::analyzeFrame);
 
@@ -186,7 +188,11 @@ public class MainActivity extends AppCompatActivity {
             if (timestamp <= lastTimestamp) timestamp = lastTimestamp + 1;
             lastTimestamp = timestamp;
 
-            MPImage mpImage = new MediaImageBuilder(image.getImage()).build();
+            // CameraX delivers a single RGBA_8888 plane. MediaPipe FaceLandmarker
+            // accepts ARGB_8888 bitmaps, so copy the frame into a Bitmap first.
+            Bitmap bitmap = Bitmap.createBitmap(image.getWidth(), image.getHeight(), Bitmap.Config.ARGB_8888);
+            bitmap.copyPixelsFromBuffer(image.getPlanes()[0].getBuffer());
+            MPImage mpImage = new BitmapImageBuilder(bitmap).build();
             ImageProcessingOptions processingOptions = ImageProcessingOptions.builder()
                     .setRotationDegrees(image.getImageInfo().getRotationDegrees())
                     .build();
