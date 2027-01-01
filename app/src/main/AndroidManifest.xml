@@ -6,7 +6,8 @@
     <application
         android:allowBackup="false"
         android:label="NEUROFACE"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:icon="@drawable/ic_neuroface"
+        android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
