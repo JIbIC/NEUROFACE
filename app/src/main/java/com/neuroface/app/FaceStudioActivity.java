@@ -88,11 +88,18 @@ public class FaceStudioActivity extends AppCompatActivity {
         root.setBackgroundColor(android.graphics.Color.rgb(12,16,27));
 
         TextView title = new TextView(this);
-        title.setText("FACE STUDIO");
+        title.setText("СОЗДАТЬ СВОЕГО ZOI");
         title.setTextColor(android.graphics.Color.WHITE);
         title.setTextSize(24);
         title.setTypeface(null,android.graphics.Typeface.BOLD);
         root.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("АНАЛИЗ ФОТО ДЛЯ НАСТРОЙКИ ПЕРСОНАЖА В inZOI");
+        subtitle.setTextColor(android.graphics.Color.rgb(130,155,180));
+        subtitle.setTextSize(10);
+        subtitle.setPadding(0,dp(3),0,dp(8));
+        root.addView(subtitle);
 
         TextView guide = new TextView(this);
         guide.setText("Сделай 3–6 кадров анфас. Держи голову прямо, смотри в объектив, используй ровное освещение. Без очков, фильтров и сильных теней.");
