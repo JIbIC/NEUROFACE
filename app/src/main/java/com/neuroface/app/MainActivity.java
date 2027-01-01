@@ -60,6 +60,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         cameraExecutor = Executors.newSingleThreadExecutor();
         networkExecutor = Executors.newSingleThreadExecutor();
         buildUi();
@@ -67,23 +68,37 @@ public class MainActivity extends AppCompatActivity {
         else ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION);
     }
 
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(18, 18, 18, 18);
+        root.setPadding(dp(18), dp(10), dp(18), dp(12));
         root.setBackgroundColor(Color.rgb(12, 16, 27));
 
         TextView title = new TextView(this);
         title.setText("NEUROFACE");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(27);
+        title.setTextSize(25);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 8, 0, 12);
+        title.setPadding(0, dp(4), 0, dp(8));
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
-        previewView = new PreviewView(this);
-        previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
-        root.addView(previewView, new LinearLayout.LayoutParams(-1, 0, 1));
+        TextView connectionLabel = new TextView(this);
+        connectionLabel.setText("ПОДКЛЮЧЕНИЕ К ПК");
+        connectionLabel.setTextColor(Color.rgb(130, 155, 180));
+        connectionLabel.setTextSize(11);
+        connectionLabel.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
+        labelParams.bottomMargin = dp(4);
+        root.addView(connectionLabel, labelParams);
+
+        LinearLayout connectionRow = new LinearLayout(this);
+        connectionRow.setOrientation(LinearLayout.HORIZONTAL);
+        connectionRow.setGravity(Gravity.CENTER_VERTICAL);
 
         ipInput = new EditText(this);
         ipInput.setSingleLine(true);
@@ -91,35 +106,52 @@ public class MainActivity extends AppCompatActivity {
         ipInput.setHint("IP компьютера");
         ipInput.setTextColor(Color.WHITE);
         ipInput.setHintTextColor(Color.LTGRAY);
+        ipInput.setTextSize(14);
+        ipInput.setPadding(dp(12), 0, dp(8), 0);
         ipInput.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.CYAN));
-        root.addView(ipInput, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams ipParams = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        ipParams.rightMargin = dp(10);
+        connectionRow.addView(ipInput, ipParams);
 
         portInput = new EditText(this);
         portInput.setSingleLine(true);
-        portInput.setInputType(2);
+        portInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         portInput.setText("11111");
-        portInput.setHint("UDP-порт");
+        portInput.setHint("Порт");
         portInput.setTextColor(Color.WHITE);
         portInput.setHintTextColor(Color.LTGRAY);
+        portInput.setTextSize(14);
+        portInput.setPadding(dp(12), 0, dp(8), 0);
         portInput.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.CYAN));
-        root.addView(portInput, new LinearLayout.LayoutParams(-1, -2));
+        connectionRow.addView(portInput, new LinearLayout.LayoutParams(dp(104), dp(52)));
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+        rowParams.bottomMargin = dp(10);
+        root.addView(connectionRow, rowParams);
+
+        previewView = new PreviewView(this);
+        previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
+        previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, 0, 1f);
+        previewParams.bottomMargin = dp(10);
+        root.addView(previewView, previewParams);
 
         startButton = new Button(this);
         startButton.setText("НАЧАТЬ ОТСЛЕЖИВАНИЕ");
+        startButton.setAllCaps(false);
+        startButton.setTextSize(15);
         startButton.setOnClickListener(v -> toggleStreaming());
-        root.addView(startButton, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(startButton, new LinearLayout.LayoutParams(-1, dp(52)));
 
         status = new TextView(this);
         status.setText("Инициализация камеры…");
         status.setTextColor(Color.CYAN);
-        status.setTextSize(14);
+        status.setTextSize(12);
         status.setGravity(Gravity.CENTER);
-        status.setPadding(0, 10, 0, 4);
+        status.setPadding(0, dp(7), 0, 0);
         root.addView(status, new LinearLayout.LayoutParams(-1, -2));
 
         setContentView(root);
     }
-
     private boolean hasCameraPermission() {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
     }
