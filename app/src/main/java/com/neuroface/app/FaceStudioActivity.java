@@ -151,6 +151,7 @@ public class FaceStudioActivity extends AppCompatActivity {
                         .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                         .setTargetResolution(new Size(1280,720))
                         .build();
+                if (previewView.getDisplay() != null) imageCapture.setTargetRotation(previewView.getDisplay().getRotation());
                 provider.unbindAll();
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, imageCapture);
                 status.setText("Готово · фотографий: 0");
