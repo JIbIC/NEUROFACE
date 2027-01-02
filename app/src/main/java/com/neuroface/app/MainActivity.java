@@ -152,7 +152,7 @@ public class MainActivity extends AppCompatActivity {
 
         ipInput = new EditText(this);
         ipInput.setSingleLine(true);
-        ipInput.setText(I18n.t(this, "192.168.0.36"));
+        ipInput.setText(getSharedPreferences("settings", MODE_PRIVATE).getString("ip", "192.168.0.36"));
         ipInput.setHint(I18n.t(this, "IP компьютера"));
         ipInput.setTextColor(Color.WHITE);
         ipInput.setHintTextColor(Color.LTGRAY);
@@ -166,7 +166,7 @@ public class MainActivity extends AppCompatActivity {
         portInput = new EditText(this);
         portInput.setSingleLine(true);
         portInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        portInput.setText(I18n.t(this, "11111"));
+        portInput.setText(String.valueOf(getSharedPreferences("settings", MODE_PRIVATE).getInt("port", 11111)));
         portInput.setHint(I18n.t(this, "Порт"));
         portInput.setTextColor(Color.WHITE);
         portInput.setHintTextColor(Color.LTGRAY);
@@ -206,6 +206,17 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(root);
     }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (ipInput != null) {
+            android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
+            ipInput.setText(prefs.getString("ip", "192.168.0.36"));
+            portInput.setText(String.valueOf(prefs.getInt("port", 11111)));
+            if (landmarker != null && previewView != null) bindCamera();
+        }
+    }
+
     private boolean hasCameraPermission() {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
     }
@@ -224,8 +235,13 @@ public class MainActivity extends AppCompatActivity {
         cameraExecutor.execute(() -> {
             try {
                 BaseOptions baseOptions = BaseOptions.builder().setModelAssetPath(MODEL).build();
+                String quality = getSharedPreferences("settings", MODE_PRIVATE).getString("quality", "high");
+                float confidence = "low".equals(quality) ? 0.45f : ("balanced".equals(quality) ? 0.60f : 0.75f);
                 FaceLandmarker.FaceLandmarkerOptions options = FaceLandmarker.FaceLandmarkerOptions.builder()
                         .setBaseOptions(baseOptions)
+                        .setMinFaceDetectionConfidence(confidence)
+                        .setMinFacePresenceConfidence(confidence)
+                        .setMinTrackingConfidence(confidence)
                         .setRunningMode(RunningMode.LIVE_STREAM)
                         .setNumFaces(1)
                         .setOutputFaceBlendshapes(true)
