@@ -159,6 +159,7 @@ public final class I18n {
         add("ЧЕЛЮСТЬ И ПОДБОРОДОК","JAW AND CHIN","下颌与下巴","KIEFER UND KINN","MÂCHOIRE ET MENTON","MANDÍBULA Y BARBILLA","顎とあご先","턱과 턱끝");
         add("ГЛУБИНА И ПРОФИЛЬ","DEPTH AND PROFILE","深度与侧面轮廓","TIEFE UND PROFIL","PROFONDEUR ET PROFIL","PROFUNDIDAD Y PERFIL","奥行きと横顔","깊이와 측면");
 
+        add("ЯЗЫК","LANGUAGE","语言","SPRACHE","LANGUE","IDIOMA","言語","언어");
         add("НАСТРОЙКИ","SETTINGS","设置","EINSTELLUNGEN","PARAMÈTRES","AJUSTES","設定","설정");
         add("ОТОБРАЖЕНИЕ","DISPLAY","显示","ANZEIGE","AFFICHAGE","PANTALLA","表示","화면");
         add("ПОДКЛЮЧЕНИЕ","CONNECTION","连接","VERBINDUNG","CONNEXION","CONEXIÓN","接続","연결");
