@@ -7,7 +7,7 @@
     <application
         android:allowBackup="false"
         android:label="inZOI Face Studio"
-        android:icon="@drawable/ic_neuroface"
+        android:icon="@drawable/studio_icon"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
         <activity

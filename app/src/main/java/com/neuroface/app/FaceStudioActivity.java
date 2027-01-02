@@ -124,9 +124,6 @@ public class FaceStudioActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-        getWindow().setStatusBarColor(android.graphics.Color.rgb(12,16,27));
-        getWindow().setNavigationBarColor(android.graphics.Color.rgb(12,16,27));
         cameraExecutor = Executors.newSingleThreadExecutor();
         buildUi();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -141,83 +138,49 @@ public class FaceStudioActivity extends AppCompatActivity {
     }
 
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setFitsSystemWindows(true);
-        root.setPadding(dp(16),dp(16),dp(16),dp(12));
-        root.setBackgroundColor(android.graphics.Color.rgb(12,16,27));
+        LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);outer.setBackgroundColor(StudioUi.BG);
+        LinearLayout root = new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16),dp(10),dp(16),dp(9));
+        outer.addView(root,new LinearLayout.LayoutParams(-1,0,1));
 
-        TextView title = new TextView(this);
-        title.setText(I18n.t(this, "СОЗДАТЬ СВОЕГО ZOI"));
-        title.setTextColor(android.graphics.Color.WHITE);
-        title.setTextSize(24);
-        title.setTypeface(null,android.graphics.Typeface.BOLD);
-        root.addView(title);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=StudioUi.text(this,I18n.t(this,"Отчёт"),24,StudioUi.WHITE,true);
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(46),1));
+        android.widget.FrameLayout gear=new android.widget.FrameLayout(this);
+        gear.setBackground(StudioUi.clickable(this,StudioUi.CARD,20));
+        gear.addView(new StudioUi.Icon(this,"gear",StudioUi.PURPLE),new android.widget.FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER));
+        gear.setContentDescription(I18n.t(this,"Настройки"));gear.setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
+        header.addView(gear,new LinearLayout.LayoutParams(dp(42),dp(42)));root.addView(header);
+        TextView guide=StudioUi.text(this,I18n.t(this,"Сделай 3–6 фото: анфас, поворот влево и вправо, оба профиля и ещё один удобный ракурс. Нейтральное выражение, ровный свет, без фильтров. Не меняй расстояние до камеры слишком сильно."),12,StudioUi.MUTED,false);
+        guide.setPadding(dp(12),dp(9),dp(12),dp(9));guide.setBackground(StudioUi.round(StudioUi.CARD,13,this));root.addView(guide);
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText(I18n.t(this, "ПОЛНЫЙ АНАЛИЗ ПРОПОРЦИЙ ЛИЦА ДЛЯ inZOI"));
-        subtitle.setTextColor(android.graphics.Color.rgb(130,155,180));
-        subtitle.setTextSize(10);
-        subtitle.setPadding(0,dp(3),0,dp(8));
-        root.addView(subtitle);
-        Button languageButton = new Button(this);
-        languageButton.setText(I18n.t(this, "ЯЗЫК / LANGUAGE"));
-        languageButton.setAllCaps(false);
-        languageButton.setOnClickListener(v -> I18n.showPicker(this, languageButton, this::recreate));
-        root.addView(languageButton, new LinearLayout.LayoutParams(-1, dp(38)));
-
-        TextView guide = new TextView(this);
-        guide.setText(I18n.t(this, "Сделай 3–6 фото: анфас, поворот влево и вправо, оба профиля и ещё один удобный ракурс. Нейтральное выражение, ровный свет, без фильтров. Не меняй расстояние до камеры слишком сильно."));
-        guide.setTextColor(android.graphics.Color.rgb(170,190,210));
-        guide.setTextSize(12);
-        guide.setPadding(0,dp(3),0,dp(7));
-        root.addView(guide);
-
+        android.widget.FrameLayout cameraCard=new android.widget.FrameLayout(this);
+        cameraCard.setBackground(StudioUi.round(StudioUi.CARD,14,this));cameraCard.setClipToOutline(true);
         previewView = new PreviewView(this);
         previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
-        root.addView(previewView,new LinearLayout.LayoutParams(-1,0,1.05f));
+        cameraCard.addView(previewView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        LinearLayout.LayoutParams camLp=new LinearLayout.LayoutParams(-1,0,1.05f);camLp.topMargin=dp(8);root.addView(cameraCard,camLp);
 
-        captureButton = new Button(this);
-        captureButton.setText(I18n.t(this, "СДЕЛАТЬ ФОТО"));
-        captureButton.setAllCaps(false);
-        captureButton.setOnClickListener(v -> capturePhoto());
-        LinearLayout.LayoutParams captureParams = new LinearLayout.LayoutParams(-1,dp(46));
-        captureParams.topMargin = dp(5);
-        root.addView(captureButton,captureParams);
+        captureButton=StudioUi.button(this,I18n.t(this,"СДЕЛАТЬ ФОТО"),true);
+        captureButton.setOnClickListener(v->capturePhoto());
+        LinearLayout.LayoutParams captureParams=new LinearLayout.LayoutParams(-1,dp(48));captureParams.topMargin=dp(8);root.addView(captureButton,captureParams);
+        galleryButton=StudioUi.button(this,I18n.t(this,"ДОБАВИТЬ ФОТО ИЗ ГАЛЕРЕИ"),false);
+        galleryButton.setOnClickListener(v->openGallery());
+        LinearLayout.LayoutParams galleryParams=new LinearLayout.LayoutParams(-1,dp(44));galleryParams.topMargin=dp(6);root.addView(galleryButton,galleryParams);
 
-        galleryButton = new Button(this);
-        galleryButton.setText(I18n.t(this, "ДОБАВИТЬ ФОТО ИЗ ГАЛЕРЕИ"));
-        galleryButton.setAllCaps(false);
-        galleryButton.setOnClickListener(v -> openGallery());
-        LinearLayout.LayoutParams galleryParams = new LinearLayout.LayoutParams(-1,dp(44));
-        galleryParams.topMargin = dp(3);
-        root.addView(galleryButton,galleryParams);
-
-        status = new TextView(this);
-        status.setText(I18n.t(this, "Камера запускается…"));
-        status.setTextColor(android.graphics.Color.CYAN);
-        status.setTextSize(12);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(0,dp(5),0,dp(5));
-        root.addView(status);
-
-        analyzeButton = new Button(this);
-        analyzeButton.setText(I18n.t(this, "ПОСТРОИТЬ МОЙ ПРОФИЛЬ ЛИЦА"));
-        analyzeButton.setAllCaps(false);
-        analyzeButton.setEnabled(false);
-        analyzeButton.setOnClickListener(v -> analyzePhotos());
+        status=StudioUi.text(this,I18n.t(this,"Камера запускается…"),12,StudioUi.PURPLE,false);
+        status.setGravity(Gravity.CENTER);status.setPadding(0,dp(5),0,dp(5));root.addView(status);
+        analyzeButton=StudioUi.button(this,I18n.t(this,"ПОСТРОИТЬ МОЙ ПРОФИЛЬ ЛИЦА"),true);
+        analyzeButton.setEnabled(false);analyzeButton.setOnClickListener(v->analyzePhotos());
         root.addView(analyzeButton,new LinearLayout.LayoutParams(-1,dp(48)));
 
-        report = new TextView(this);
-        report.setText(I18n.t(this, "Добавь от 3 до 6 фотографий, чтобы построить профиль."));
-        report.setTextColor(android.graphics.Color.WHITE);
-        report.setTextSize(13);
-        report.setPadding(0,dp(8),0,dp(8));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(report);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,0.8f));
-        setContentView(root);
+        report=StudioUi.text(this,I18n.t(this,"Добавь от 3 до 6 фотографий, чтобы построить профиль."),13,StudioUi.WHITE,false);
+        report.setPadding(dp(12),dp(10),dp(12),dp(10));report.setGravity(Gravity.TOP);
+        ScrollView scroll=new ScrollView(this);scroll.setBackground(StudioUi.round(StudioUi.CARD,14,this));scroll.addView(report);
+        LinearLayout.LayoutParams reportLp=new LinearLayout.LayoutParams(-1,0,.8f);reportLp.topMargin=dp(8);root.addView(scroll,reportLp);
+        outer.addView(StudioUi.navigation(this,false,this::finish,null),new LinearLayout.LayoutParams(-1,dp(74)));
+        setContentView(outer);StudioUi.insets(this,outer,0,0,0);
     }
 
     @Override

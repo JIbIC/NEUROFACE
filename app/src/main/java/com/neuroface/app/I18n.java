@@ -40,6 +40,19 @@ public final class I18n {
     }
     private static final java.util.Map<String,String[]> TRANSLATIONS=new java.util.HashMap<>();
     static {
+        add("Главная","Home","首页","Start","Accueil","Inicio","ホーム","홈");
+        add("Отчёт","Report","报告","Bericht","Rapport","Informe","レポート","보고서");
+        add("Настройки","Settings","设置","Einstellungen","Paramètres","Ajustes","設定","설정");
+        add("Назад","Back","返回","Zurück","Retour","Atrás","戻る","뒤로");
+        add("Начать сканирование","Start scanning","开始扫描","Scan starten","Lancer le scan","Iniciar escaneo","スキャン開始","스캔 시작");
+        add("Остановить сканирование","Stop scanning","停止扫描","Scan stoppen","Arrêter le scan","Detener escaneo","スキャン停止","스캔 중지");
+        add("Язык / Language","Language","语言 / Language","Sprache","Langue","Idioma","言語","언어");
+        add("IP-адрес","IP address","IP 地址","IP-Adresse","Adresse IP","Dirección IP","IPアドレス","IP 주소");
+        add("Видео","Video","视频","Video","Vidéo","Vídeo","動画","비디오");
+        add("Качество","Quality","质量","Qualität","Qualité","Calidad","品質","품질");
+        add("Источник","Source","来源","Quelle","Source","Fuente","入力元","소스");
+        add("Настройки видео применяются при возврате на главный экран. FPS зависит от скорости распознавания.","Video settings apply when you return home. FPS depends on recognition speed.","返回首页时应用视频设置。帧率取决于识别速度。","Videoeinstellungen gelten bei Rückkehr zum Start. Die FPS hängen von der Erkennung ab.","Les réglages vidéo s’appliquent au retour à l’accueil. Les FPS dépendent de la reconnaissance.","Los ajustes de vídeo se aplican al volver al inicio. Los FPS dependen del reconocimiento.","ホームに戻ると動画設定が適用されます。FPSは認識速度に依存します。","홈으로 돌아가면 비디오 설정이 적용됩니다. FPS는 인식 속도에 따라 달라집니다.");
+
         add("inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO");
         add("НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ТВОЕГО ZOI","UNOFFICIAL TOOL FOR YOUR ZOI","为你的 Zoi 打造的非官方工具","INOFFIZIELLES TOOL FÜR DEINEN ZOI","OUTIL NON OFFICIEL POUR TON ZOI","HERRAMIENTA NO OFICIAL PARA TU ZOI","あなたのZoiのための非公式ツール","나만의 Zoi를 위한 비공식 도구");
         add("ОТСЛЕЖИВАНИЕ ЛИЦА","FACE TRACKING","面部追踪","GESICHTSTRACKING","SUIVI DU VISAGE","SEGUIMIENTO FACIAL","フェイストラッキング","얼굴 추적");

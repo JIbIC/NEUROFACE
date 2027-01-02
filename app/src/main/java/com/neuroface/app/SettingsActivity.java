@@ -1,65 +1,137 @@
 package com.neuroface.app;
 
-import android.graphics.Color;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class SettingsActivity extends AppCompatActivity {
-    private int dp(float v){ return (int)(v*getResources().getDisplayMetrics().density+0.5f); }
-    private android.content.SharedPreferences prefs;
+    private SharedPreferences prefs;
     private LinearLayout root;
-    private EditText ip, port;
-    private Switch showPoints;
-    private Spinner quality, fps, resolution, camera;
+    private int dp(float v){return StudioUi.dp(this,v);}
+    private String t(String s){return I18n.t(this,s);}
 
     @Override protected void onCreate(Bundle b){
-        super.onCreate(b);
-        prefs=getSharedPreferences("settings",MODE_PRIVATE);
-        getWindow().setStatusBarColor(Color.rgb(13,10,31));
-        getWindow().setNavigationBarColor(Color.rgb(13,10,31));
-        ScrollView scroll=new ScrollView(this);
-        root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18),dp(18),dp(18),dp(28)); root.setBackgroundColor(Color.rgb(13,10,31));
-        scroll.addView(root);
-        TextView title=label("⚙  "+I18n.t(this,"НАСТРОЙКИ"),24,true);
-        title.setPadding(0,0,0,dp(18)); root.addView(title);
-        addSection("ЯЗЫК");
-        Button lang=new Button(this); lang.setText(I18n.t(this,"ЯЗЫК / LANGUAGE")+"  ·  "+languageName());
-        lang.setAllCaps(false); lang.setOnClickListener(v->I18n.showPicker(this,lang,()->{lang.setText(I18n.t(this,"ЯЗЫК / LANGUAGE")+"  ·  "+languageName());recreate();}));
-        root.addView(lang,lp());
-        addSection("ОТОБРАЖЕНИЕ");
-        showPoints=new Switch(this); showPoints.setText(I18n.t(this,"Показывать точки на лице"));
-        showPoints.setTextColor(Color.WHITE); showPoints.setChecked(prefs.getBoolean("show_points",true));
-        root.addView(showPoints,lp());
-        addSection("ПОДКЛЮЧЕНИЕ");
-        ip=edit(I18n.t(this,"IP компьютера"),prefs.getString("ip","192.168.0.36"),false);
-        port=edit(I18n.t(this,"Порт"),String.valueOf(prefs.getInt("port",11111)),true);
-        addSection("ВИДЕО");
-        quality=spinner(new String[]{I18n.t(this,"Экономное"),I18n.t(this,"Сбалансированное"),I18n.t(this,"Высокое")},new String[]{"low","balanced","high"},prefs.getString("quality","high"));
-        fps=spinner(new String[]{"15 FPS","24 FPS","30 FPS","60 FPS"},new String[]{"15","24","30","60"},String.valueOf(prefs.getInt("fps",30)));
-        resolution=spinner(new String[]{"640 × 480","720 × 720","1280 × 720","1920 × 1080"},new String[]{"640x480","720x720","1280x720","1920x1080"},prefs.getString("resolution","640x480"));
-        camera=spinner(new String[]{I18n.t(this,"Фронтальная камера"),I18n.t(this,"Основная камера")},new String[]{"front","back"},prefs.getString("camera","front"));
-        addSection("КАМЕРА И ОБРАБОТКА");
-        addRow("Качество обработки",quality); addRow("Частота кадров",fps); addRow("Разрешение",resolution); addRow("Источник камеры",camera);
-        TextView note=label(I18n.t(this,"FPS задаёт частоту обработки кадров распознавания лица; частота предпросмотра зависит от камеры. Доступные разрешения зависят от устройства."),12,false);
-        note.setTextColor(Color.rgb(166,158,190)); note.setPadding(0,dp(12),0,dp(12)); root.addView(note);
-        Button save=new Button(this); save.setText(I18n.t(this,"СОХРАНИТЬ")); save.setAllCaps(false);
-        save.setTextColor(Color.WHITE); save.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(139,76,255)));
-        save.setOnClickListener(v->save()); root.addView(save,lp());
-        setContentView(scroll);
+        super.onCreate(b);prefs=getSharedPreferences("settings",MODE_PRIVATE);
+        LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);outer.setBackgroundColor(StudioUi.BG);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(6),0,dp(16),0);
+        FrameLayout back=new FrameLayout(this);back.setBackground(StudioUi.clickable(this,StudioUi.BG,22));
+        back.addView(new StudioUi.Icon(this,"back",StudioUi.WHITE),new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER));
+        back.setContentDescription(t("Назад"));back.setOnClickListener(v->finish());
+        header.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));
+        TextView title=StudioUi.text(this,t("Настройки"),22,StudioUi.WHITE,true);header.addView(title,new LinearLayout.LayoutParams(-1,-1));
+        outer.addView(header,new LinearLayout.LayoutParams(-1,dp(56)));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(16),dp(2),dp(16),dp(20));scroll.addView(root,new ScrollView.LayoutParams(-1,-2));
+        outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        LinearLayout language=card(4);
+        LinearLayout languageRow=row(language,"globe",false,58);
+        LinearLayout languageText=new LinearLayout(this);languageText.setOrientation(LinearLayout.VERTICAL);languageText.setGravity(Gravity.CENTER_VERTICAL);
+        TextView languageTitle=StudioUi.text(this,t("Язык / Language"),16,StudioUi.WHITE,false);
+        TextView languageValue=StudioUi.text(this,languageName(),14,StudioUi.MUTED,false);
+        languageText.addView(languageTitle);languageText.addView(languageValue);languageRow.addView(languageText,new LinearLayout.LayoutParams(0,-2,1));
+        arrow(languageRow,StudioUi.MUTED);
+        languageRow.setOnClickListener(v->I18n.showPicker(this,languageTitle,this::recreate));
+
+        LinearLayout points=card(12);
+        LinearLayout pointRow=row(points,"points",false,54);
+        TextView showLabel=StudioUi.text(this,t("Показывать точки на лице"),15,StudioUi.WHITE,false);
+        pointRow.addView(showLabel,new LinearLayout.LayoutParams(0,-2,1));
+        Switch toggle=new Switch(this);toggle.setShowText(false);toggle.setChecked(prefs.getBoolean("show_points",true));
+        toggle.setThumbTintList(ColorStateList.valueOf(StudioUi.WHITE));
+        toggle.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{0xffa064ff,0xff595368}));
+        toggle.setContentDescription(t("Показывать точки на лице"));
+        toggle.setOnCheckedChangeListener((button,checked)->prefs.edit().putBoolean("show_points",checked).apply());
+        pointRow.addView(toggle,new LinearLayout.LayoutParams(-2,-2));
+        pointRow.setOnClickListener(v->toggle.setChecked(!toggle.isChecked()));
+
+        LinearLayout connection=card(12);
+        final TextView ip=setting(connection,"wifi",t("IP-адрес"),prefs.getString("ip","192.168.0.36"),false,()->{});
+        ip.setTag("ip");((View)ip.getParent()).setOnClickListener(v->editValue(ip,"ip",t("IP-адрес"),false));
+        divider(connection);
+        final TextView port=setting(connection,"port",t("Порт"),String.valueOf(prefs.getInt("port",11111)),false,()->{});
+        ((View)port.getParent()).setOnClickListener(v->editValue(port,"port",t("Порт"),true));
+
+        LinearLayout video=card(14);
+        LinearLayout videoTitle=row(video,"video",false,48);videoTitle.setClickable(false);
+        videoTitle.addView(StudioUi.text(this,t("Видео"),18,StudioUi.WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+        divider(video);
+        option(video,"star",t("Качество"),"quality",new String[]{t("Экономное"),t("Сбалансированное"),t("Высокое")},new String[]{"low","balanced","high"},"high",false);
+        divider(video);
+        option(video,"speed",t("Частота кадров"),"fps",new String[]{"15 FPS","24 FPS","30 FPS","60 FPS"},new String[]{"15","24","30","60"},"30",true);
+        divider(video);
+        option(video,"screen",t("Разрешение"),"resolution",new String[]{"640 × 480","720 × 720","1280 × 720","1920 × 1080"},new String[]{"640x480","720x720","1280x720","1920x1080"},"640x480",false);
+        divider(video);
+        option(video,"camera",t("Источник"),"camera",new String[]{t("Фронтальная камера"),t("Основная камера")},new String[]{"front","back"},"front",false);
+
+        LinearLayout note=card(0);LinearLayout noteRow=row(note,"info",true,0);noteRow.setClickable(false);
+        TextView noteText=StudioUi.text(this,t("Настройки видео применяются при возврате на главный экран. FPS зависит от скорости распознавания."),13,0xffd9c6f5,false);
+        noteText.setPadding(0,dp(11),0,dp(11));noteRow.addView(noteText,new LinearLayout.LayoutParams(0,-2,1));
+        setContentView(outer);StudioUi.insets(this,outer,0,0,0);
     }
-    private String languageName(){String[] names={"Русский","English","中文","Deutsch","Français","Español","日本語","한국어"};String[] codes={"ru","en","zh","de","fr","es","ja","ko"};String c=I18n.language(this);for(int i=0;i<codes.length;i++)if(codes[i].equals(c))return names[i];return "English";}
-    private TextView label(String s,int size,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setTextSize(size);if(bold)t.setTypeface(null,1);return t;}
-    private void addSection(String s){TextView t=label(I18n.t(this,s),12,true);t.setTextColor(Color.rgb(181,142,255));t.setPadding(0,dp(18),0,dp(8));root.addView(t);}
-    private LinearLayout.LayoutParams lp(){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(50));p.bottomMargin=dp(8);return p;}
-    private EditText edit(String hint,String value,boolean numeric){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setText(value);e.setTextColor(Color.WHITE);e.setHintTextColor(Color.LTGRAY);e.setPadding(dp(14),0,dp(12),0);e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(156,116,255)));if(numeric)e.setInputType(2);root.addView(e,lp());return e;}
-    private Spinner spinner(String[] labels,String[] values,String selected){Spinner s=new Spinner(this);ArrayAdapter<String>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels);s.setAdapter(a);for(int i=0;i<values.length;i++)if(values[i].equals(selected)){s.setSelection(i);break;}s.setTag(values);return s;}
-    private void addRow(String title,Spinner s){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);TextView t=label(I18n.t(this,title),14,false);row.addView(t,new LinearLayout.LayoutParams(0,dp(52),1));row.addView(s,new LinearLayout.LayoutParams(dp(165),dp(52)));root.addView(row);}
-    private String selected(Spinner s){String[] values=(String[])s.getTag();return values[s.getSelectedItemPosition()];}
-    private void save(){String host=ip.getText().toString().trim();int p;try{p=Integer.parseInt(port.getText().toString().trim());if(p<1||p>65535)throw new Exception();}catch(Exception e){port.setError(I18n.t(this,"Порт: 1–65535"));return;}if(host.isEmpty()){ip.setError(I18n.t(this,"Укажи IP компьютера"));return;}
-        prefs.edit().putString("ip",host).putInt("port",p).putBoolean("show_points",showPoints.isChecked()).putString("quality",selected(quality)).putInt("fps",Integer.parseInt(selected(fps))).putString("resolution",selected(resolution)).putString("camera",selected(camera)).apply();
-        Toast.makeText(this,I18n.t(this,"Настройки сохранены"),Toast.LENGTH_SHORT).show();finish();
+    private LinearLayout card(int bottom){
+        LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setBackground(StudioUi.round(StudioUi.CARD,15,this));c.setClipToOutline(true);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(bottom);root.addView(c,p);return c;
     }
+    private LinearLayout row(LinearLayout group,String icon,boolean note,int minHeight){
+        LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(14),dp(3),dp(14),dp(3));r.setMinimumHeight(dp(minHeight));
+        r.setBackground(StudioUi.clickable(this,note?0xff302743:StudioUi.CARD,0));
+        StudioUi.Icon i=new StudioUi.Icon(this,icon,StudioUi.PURPLE);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(25),dp(25));p.rightMargin=dp(14);r.addView(i,p);
+        group.addView(r,new LinearLayout.LayoutParams(-1,-2));return r;
+    }
+    private void arrow(LinearLayout r,int color){
+        StudioUi.Icon arrow=new StudioUi.Icon(this,"chevron",color);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(16),dp(20));p.leftMargin=dp(6);r.addView(arrow,p);
+    }
+    private void divider(LinearLayout group){
+        View v=new View(this);v.setBackgroundColor(0x15c4b8ea);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.leftMargin=dp(53);p.rightMargin=dp(12);group.addView(v,p);
+    }
+    private TextView setting(LinearLayout group,String icon,String label,String value,boolean purple,Runnable click){
+        LinearLayout r=row(group,icon,false,50);
+        TextView title=StudioUi.text(this,label,15,StudioUi.WHITE,false);r.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView val=StudioUi.text(this,value,14,purple?StudioUi.PURPLE:StudioUi.MUTED,false);val.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        val.setMaxWidth(dp(156));r.addView(val,new LinearLayout.LayoutParams(-2,-2));
+        arrow(r,purple?StudioUi.PURPLE:StudioUi.MUTED);r.setOnClickListener(v->click.run());return val;
+    }
+    private void option(LinearLayout group,String icon,String label,String key,String[] labels,String[] values,String fallback,boolean numeric){
+        String saved=numeric?String.valueOf(prefs.getInt(key,Integer.parseInt(fallback))):prefs.getString(key,fallback);
+        int selected=0;for(int i=0;i<values.length;i++)if(values[i].equals(saved))selected=i;
+        TextView value=setting(group,icon,label,labels[selected],true,()->{});
+        int[] index={selected};
+        ((View)value.getParent()).setOnClickListener(v->new AlertDialog.Builder(this).setTitle(label)
+            .setSingleChoiceItems(labels,index[0],(dialog,which)->{
+                if(numeric)prefs.edit().putInt(key,Integer.parseInt(values[which])).apply();
+                else prefs.edit().putString(key,values[which]).apply();
+                index[0]=which;value.setText(labels[which]);dialog.dismiss();
+            }).setNegativeButton(android.R.string.cancel,null).show());
+    }
+    private void editValue(TextView value,String key,String label,boolean numeric){
+        EditText edit=new EditText(this);edit.setSingleLine(true);edit.setText(value.getText());edit.selectAll();
+        edit.setInputType(numeric?InputType.TYPE_CLASS_NUMBER:InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        FrameLayout box=new FrameLayout(this);box.setPadding(dp(24),dp(6),dp(24),0);box.addView(edit,new FrameLayout.LayoutParams(-1,-2));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(label).setView(box).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(t("СОХРАНИТЬ"),null).create();
+        dialog.setOnShowListener(d->{
+            edit.requestFocus();dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                String text=edit.getText().toString().trim();
+                if(numeric){
+                    int port;
+                    try{port=Integer.parseInt(text);if(port<1||port>65535)throw new NumberFormatException();}
+                    catch(NumberFormatException e){edit.setError(t("Порт: 1–65535"));return;}
+                    prefs.edit().putInt(key,port).apply();
+                }else{if(text.isEmpty()){edit.setError(t("Укажи IP компьютера"));return;}prefs.edit().putString(key,text).apply();}
+                value.setText(text);dialog.dismiss();
+            });
+        });dialog.show();
+    }
+    private String languageName(){String[] names={"Русский","English","中文","Deutsch","Français","Español","日本語","한국어"};String[] codes={"ru","en","zh","de","fr","es","ja","ko"};String code=I18n.language(this);for(int i=0;i<codes.length;i++)if(codes[i].equals(code))return names[i];return "English";}
 }

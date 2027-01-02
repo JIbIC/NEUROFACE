@@ -1,347 +1,233 @@
 package com.neuroface.app;
 
 import android.Manifest;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
-import android.graphics.Bitmap;
+import android.graphics.*;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Size;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.widget.FrameLayout;
-
+import android.widget.*;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
-import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
-import androidx.camera.view.PreviewView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mediapipe.framework.image.BitmapImageBuilder;
 import com.google.mediapipe.framework.image.MPImage;
 import com.google.mediapipe.tasks.core.BaseOptions;
-import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions;
 import com.google.mediapipe.tasks.vision.core.RunningMode;
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker;
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.net.*;
+import java.util.concurrent.*;
 
 public class MainActivity extends AppCompatActivity {
-    private static final int CAMERA_PERMISSION = 41;
-    private static final String MODEL = "face_landmarker.task";
+    private static final int CAMERA_PERMISSION=41;
+    private static final String MODEL="face_landmarker.task";
+    private FaceLandmarkOverlay surface;
+    private TextView status,scanTitle;
+    private View scanButton;
+    private FaceLandmarker landmarker; // All model operations run on the camera executor.
+    private ProcessCameraProvider provider;
+    private ImageAnalysis analysis;
+    private ExecutorService cameraExecutor,networkExecutor;
+    private volatile boolean streaming,active,destroyed;
+    private volatile int generation;
+    private volatile String targetIp="192.168.0.36";
+    private volatile int targetPort=11111;
+    private volatile int streamGeneration;
+    private long lastTimestamp,lastFrameTime;
+    private boolean ready;
+    private String uiLanguage;
 
-    private PreviewView previewView;
-    private FaceLandmarkOverlay landmarkOverlay;
-    private EditText ipInput, portInput;
-    private TextView status;
-    private Button startButton;
-    private FaceLandmarker landmarker;
-    private ExecutorService cameraExecutor;
-    private ExecutorService networkExecutor;
-    private volatile boolean streaming = false;
-    private volatile String targetIp = "192.168.0.36";
-    private volatile int targetPort = 11111;
-    private long lastTimestamp = 0;
-    private String activeQuality = "high";
-    private volatile int desiredFps = 30;
-    private long lastProcessedFrameTime = 0;
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-        getWindow().setStatusBarColor(Color.rgb(12, 16, 27));
-        getWindow().setNavigationBarColor(Color.rgb(12, 16, 27));
-        if (android.os.Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
-        cameraExecutor = Executors.newSingleThreadExecutor();
-        networkExecutor = Executors.newSingleThreadExecutor();
-        android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
-        targetIp = prefs.getString("ip", "192.168.0.36");
-        targetPort = prefs.getInt("port", 11111);
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        cameraExecutor=Executors.newSingleThreadExecutor();
+        networkExecutor=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(1),new ThreadPoolExecutor.DiscardOldestPolicy());
         buildUi();
-        if (hasCameraPermission()) initializeLandmarker();
-        else ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION);
+        if(!hasCameraPermission())ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.CAMERA},CAMERA_PERMISSION);
     }
 
-    private int dp(float value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
-    }
+    private int dp(float v){return StudioUi.dp(this,v);}
+    private String t(String s){return I18n.t(this,s);}
 
-    private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setFitsSystemWindows(true);
-        root.setPadding(dp(18), dp(14), dp(18), dp(20));
-        root.setBackgroundColor(Color.rgb(12, 16, 27));
+    private void buildUi(){
+        uiLanguage=I18n.language(this);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(StudioUi.NAV);
+        FrameLayout scene=new FrameLayout(this);
+        scene.setBackground(StudioUi.gradient(this,0xff101127,0xff9670f0,0));
+        surface=new FaceLandmarkOverlay(this);
+        scene.addView(surface,new FrameLayout.LayoutParams(-1,-1));
 
-        TextView title = new TextView(this);
-        title.setText(I18n.t(this, "inZOI FACE STUDIO"));
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(22);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(2), 0, dp(12));
-        root.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        View topScrim=new View(this);
+        topScrim.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xff101021,0xe6101021,0x96181739,0x00181739}));
+        scene.addView(topScrim,new FrameLayout.LayoutParams(-1,dp(190),Gravity.TOP));
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText(I18n.t(this, "НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ТВОЕГО ZOI"));
-        subtitle.setTextColor(Color.rgb(130, 155, 180));
-        subtitle.setTextSize(10);
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0, 0, 0, dp(12));
-        root.addView(subtitle, new LinearLayout.LayoutParams(-1, -2));
-
-        Button languageButton = new Button(this);
-        languageButton.setText(I18n.t(this, "НАСТРОЙКИ"));
-        languageButton.setAllCaps(false);
-        languageButton.setTextSize(11);
-        languageButton.setOnClickListener(v -> startActivity(new android.content.Intent(this, SettingsActivity.class)));
-        LinearLayout.LayoutParams languageParams = new LinearLayout.LayoutParams(-1, dp(40));
-        languageParams.bottomMargin = dp(8);
-        root.addView(languageButton, languageParams);
-
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, dp(48));
-        tabsParams.bottomMargin = dp(14);
-        Button trackingTab = new Button(this);
-        trackingTab.setText(I18n.t(this, "ОТСЛЕЖИВАНИЕ ЛИЦА"));
-        trackingTab.setAllCaps(false);
-        trackingTab.setTextSize(11);
-        trackingTab.setTextColor(Color.WHITE);
-        trackingTab.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(139, 76, 255)));
-        tabs.addView(trackingTab, new LinearLayout.LayoutParams(0, -1, 1f));
-        Button zoiTab = new Button(this);
-        zoiTab.setText(I18n.t(this, "СОЗДАТЬ СВОЙ ZOI"));
-        zoiTab.setAllCaps(false);
-        zoiTab.setTextSize(11);
-        zoiTab.setTextColor(Color.WHITE);
-        zoiTab.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(39, 49, 67)));
-        LinearLayout.LayoutParams zoiTabParams = new LinearLayout.LayoutParams(0, -1, 1f);
-        zoiTabParams.leftMargin = dp(8);
-        tabs.addView(zoiTab, zoiTabParams);
-        zoiTab.setOnClickListener(v -> startActivity(new android.content.Intent(this, FaceStudioActivity.class)));
-        root.addView(tabs, tabsParams);
-
-        TextView connectionLabel = new TextView(this);
-        connectionLabel.setText(I18n.t(this, "ПОДКЛЮЧЕНИЕ К ПК"));
-        connectionLabel.setTextColor(Color.rgb(130, 155, 180));
-        connectionLabel.setTextSize(11);
-        connectionLabel.setLetterSpacing(0.08f);
-        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
-        labelParams.bottomMargin = dp(4);
-        connectionLabel.setVisibility(View.GONE);
-        root.addView(connectionLabel, labelParams);
-
-        LinearLayout connectionRow = new LinearLayout(this);
-        connectionRow.setOrientation(LinearLayout.HORIZONTAL);
-        connectionRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        ipInput = new EditText(this);
-        ipInput.setSingleLine(true);
-        ipInput.setText(getSharedPreferences("settings", MODE_PRIVATE).getString("ip", "192.168.0.36"));
-        ipInput.setHint(I18n.t(this, "IP компьютера"));
-        ipInput.setTextColor(Color.WHITE);
-        ipInput.setHintTextColor(Color.LTGRAY);
-        ipInput.setTextSize(14);
-        ipInput.setPadding(dp(12), 0, dp(8), 0);
-        ipInput.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(190, 135, 255)));
-        LinearLayout.LayoutParams ipParams = new LinearLayout.LayoutParams(0, dp(52), 1f);
-        ipParams.rightMargin = dp(10);
-        connectionRow.addView(ipInput, ipParams);
-
-        portInput = new EditText(this);
-        portInput.setSingleLine(true);
-        portInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        portInput.setText(String.valueOf(getSharedPreferences("settings", MODE_PRIVATE).getInt("port", 11111)));
-        portInput.setHint(I18n.t(this, "Порт"));
-        portInput.setTextColor(Color.WHITE);
-        portInput.setHintTextColor(Color.LTGRAY);
-        portInput.setTextSize(14);
-        portInput.setPadding(dp(12), 0, dp(8), 0);
-        portInput.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.CYAN));
-        connectionRow.addView(portInput, new LinearLayout.LayoutParams(dp(104), dp(52)));
-        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
-        rowParams.bottomMargin = dp(10);
-        connectionRow.setVisibility(View.GONE);
-        root.addView(connectionRow, rowParams);
-
-        FrameLayout cameraFrame = new FrameLayout(this);
-        previewView = new PreviewView(this);
-        previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
-        previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
-        cameraFrame.addView(previewView, new FrameLayout.LayoutParams(-1, -1));
-        landmarkOverlay = new FaceLandmarkOverlay(this);
-        cameraFrame.addView(landmarkOverlay, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, 0, 1f);
-        previewParams.bottomMargin = dp(10);
-        root.addView(cameraFrame, previewParams);
-
-        startButton = new Button(this);
-        startButton.setText(I18n.t(this, "НАЧАТЬ ОТСЛЕЖИВАНИЕ"));
-        startButton.setAllCaps(false);
-        startButton.setTextSize(15);
-        startButton.setOnClickListener(v -> toggleStreaming());
-        root.addView(startButton, new LinearLayout.LayoutParams(-1, dp(52)));
-
-        status = new TextView(this);
-        status.setText(I18n.t(this, "Инициализация камеры…"));
-        status.setTextColor(Color.CYAN);
-        status.setTextSize(12);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(0, dp(7), 0, 0);
-        root.addView(status, new LinearLayout.LayoutParams(-1, -2));
-
-        setContentView(root);
-    }
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (ipInput != null) {
-            android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
-            ipInput.setText(prefs.getString("ip", "192.168.0.36"));
-            portInput.setText(String.valueOf(prefs.getInt("port", 11111)));
-            if (landmarker != null && previewView != null) {
-                String requestedQuality = prefs.getString("quality", "high");
-                if (!requestedQuality.equals(activeQuality)) {
-                    landmarker.close();
-                    landmarker = null;
-                    initializeLandmarker();
-                } else {
-                    bindCamera();
+        View guide=new View(this){
+            final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas c){
+                float l=getWidth()*.075f,r=getWidth()*.925f,t=getHeight()*.25f,b=getHeight()*.76f;
+                float arm=Math.min(dp(42),getWidth()*.12f),rad=dp(8);
+                paint.setColor(0xaad7caff);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(4));paint.setStrokeCap(Paint.Cap.ROUND);
+                for(int x=0;x<2;x++)for(int y=0;y<2;y++){
+                    float cx=x==0?l:r,cy=y==0?t:b,sx=x==0?1:-1,sy=y==0?1:-1;
+                    Path path=new Path();path.moveTo(cx+sx*arm,cy);path.lineTo(cx+sx*rad,cy);
+                    path.quadTo(cx,cy,cx,cy+sy*rad);path.lineTo(cx,cy+sy*arm);c.drawPath(path,paint);
                 }
             }
+        };
+        scene.addView(guide,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.TOP|Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(20),dp(13),dp(18),0);
+        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.studio_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_START);logo.setContentDescription("inZOI Face Studio");
+        header.addView(logo,new LinearLayout.LayoutParams(0,dp(99),1));
+        FrameLayout gear=new FrameLayout(this);gear.setBackground(StudioUi.clickable(this,0xcb26214c,28));
+        StudioUi.Icon gearIcon=new StudioUi.Icon(this,"gear",0xffe6d9ff);
+        gear.addView(gearIcon,new FrameLayout.LayoutParams(dp(31),dp(31),Gravity.CENTER));
+        gear.setContentDescription(t("Настройки"));gear.setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
+        LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(52),dp(52));gp.leftMargin=dp(8);header.addView(gear,gp);
+        scene.addView(header,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+
+        LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);
+        bottom.setGravity(Gravity.CENTER_HORIZONTAL);bottom.setPadding(dp(30),0,dp(30),dp(22));
+        status=StudioUi.text(this,t("Инициализация камеры…"),12,StudioUi.WHITE,false);
+        status.setGravity(Gravity.CENTER);status.setPadding(dp(11),dp(5),dp(11),dp(5));status.setBackground(StudioUi.round(0xd91b172e,12,this));
+        LinearLayout.LayoutParams statusLp=new LinearLayout.LayoutParams(-2,-2);statusLp.bottomMargin=dp(9);bottom.addView(status,statusLp);
+
+        LinearLayout scan=new LinearLayout(this);scan.setGravity(Gravity.CENTER);scan.setPadding(dp(14),0,dp(14),0);
+        scan.setBackground(StudioUi.actionBackground(this));scan.setElevation(dp(4));
+        StudioUi.Icon cameraIcon=new StudioUi.Icon(this,"camera",StudioUi.WHITE);
+        scan.addView(cameraIcon,new LinearLayout.LayoutParams(dp(31),dp(31)));
+        scanTitle=StudioUi.text(this,t("Начать сканирование"),16,StudioUi.WHITE,true);scanTitle.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleLp=new LinearLayout.LayoutParams(0,-2,1);titleLp.leftMargin=dp(12);scan.addView(scanTitle,titleLp);
+        scanButton=scan;scan.setContentDescription(scanTitle.getText());scan.setOnClickListener(v->toggleStreaming());
+        bottom.addView(scan,new LinearLayout.LayoutParams(-1,dp(62)));
+        scene.addView(bottom,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+        root.addView(scene,new LinearLayout.LayoutParams(-1,0,1));
+        root.addView(StudioUi.navigation(this,true,null,()->startActivity(new Intent(this,FaceStudioActivity.class))),new LinearLayout.LayoutParams(-1,dp(74)));
+        setContentView(root);StudioUi.insets(this,root,0,0,0);
+        // Keep the system status bar as dark as the top of the original concept.
+        android.graphics.drawable.GradientDrawable chrome=new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff101021,StudioUi.NAV});
+        root.setBackground(chrome);
+        updateScan();
+    }
+
+    @Override protected void onResume(){
+        super.onResume();active=true;
+        if(!I18n.language(this).equals(uiLanguage))buildUi();
+        if(hasCameraPermission())configureCamera();
+    }
+    @Override protected void onPause(){
+        active=false;streaming=false;streamGeneration++;ready=false;generation++;
+        surface.reset(generation);updateScan();
+        if(provider!=null&&analysis!=null){analysis.clearAnalyzer();provider.unbind(analysis);analysis=null;}
+        super.onPause();
+    }
+    private boolean hasCameraPermission(){return ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;}
+    @Override public void onRequestPermissionsResult(int code,@NonNull String[] permissions,@NonNull int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==CAMERA_PERMISSION){
+            if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED){if(active)configureCamera();}
+            else showStatus(t("Нужен доступ к фронтальной камере"));
         }
     }
 
-    private boolean hasCameraPermission() {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == CAMERA_PERMISSION && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            initializeLandmarker();
-        } else {
-            status.setText(I18n.t(this, "Нужен доступ к фронтальной камере"));
-        }
-    }
-
-    private void initializeLandmarker() {
-        cameraExecutor.execute(() -> {
-            try {
-                BaseOptions baseOptions = BaseOptions.builder().setModelAssetPath(MODEL).build();
-                String quality = getSharedPreferences("settings", MODE_PRIVATE).getString("quality", "high");
-                activeQuality = quality;
-                float confidence = "low".equals(quality) ? 0.45f : ("balanced".equals(quality) ? 0.60f : 0.75f);
-                FaceLandmarker.FaceLandmarkerOptions options = FaceLandmarker.FaceLandmarkerOptions.builder()
-                        .setBaseOptions(baseOptions)
-                        .setMinFaceDetectionConfidence(confidence)
-                        .setMinFacePresenceConfidence(confidence)
-                        .setMinTrackingConfidence(confidence)
-                        .setRunningMode(RunningMode.LIVE_STREAM)
-                        .setNumFaces(1)
-                        .setOutputFaceBlendshapes(true)
-                        .setOutputFacialTransformationMatrixes(true)
-                        .setResultListener(this::onFaceResult)
-                        .setErrorListener(error -> runOnUiThread(() -> status.setText(I18n.t(this, "Ошибка модели: ") + error.getMessage())))
-                        .build();
-                landmarker = FaceLandmarker.createFromOptions(this, options);
-                runOnUiThread(() -> {
-                    status.setText(I18n.t(this, "Камера готова. Укажи IP компьютера."));
-                    bindCamera();
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> status.setText(I18n.t(this, "Ошибка запуска: ") + e.getMessage()));
-            }
+    private boolean current(int g){return active&&!destroyed&&generation==g;}
+    private void configureCamera(){
+        final int g=++generation;surface.reset(g);ready=false;streaming=false;streamGeneration++;updateScan();
+        showStatus(t("Инициализация камеры…"));
+        if(provider!=null&&analysis!=null){analysis.clearAnalyzer();provider.unbind(analysis);analysis=null;}
+        SharedPreferences prefs=getSharedPreferences("settings",MODE_PRIVATE);
+        String quality=prefs.getString("quality","high");
+        final boolean mirror=!"back".equals(prefs.getString("camera","front"));
+        final boolean show=prefs.getBoolean("show_points",true);
+        final int fps=Math.max(1,prefs.getInt("fps",30));
+        String[] parts=prefs.getString("resolution","640x480").split("x");
+        int w=640,h=480;
+        try{w=Integer.parseInt(parts[0]);h=Integer.parseInt(parts[1]);}catch(Exception ignored){}
+        final Size resolution=new Size(w,h);
+        cameraExecutor.execute(()->{
+            if(!current(g))return;
+            try{
+                if(landmarker!=null){landmarker.close();landmarker=null;}
+                float confidence="low".equals(quality)?0.45f:("balanced".equals(quality)?0.60f:0.75f);
+                landmarker=FaceLandmarker.createFromOptions(this,FaceLandmarker.FaceLandmarkerOptions.builder()
+                    .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL).build())
+                    .setMinFaceDetectionConfidence(confidence).setMinFacePresenceConfidence(confidence).setMinTrackingConfidence(confidence)
+                    .setRunningMode(RunningMode.VIDEO).setNumFaces(1).setOutputFaceBlendshapes(true)
+                    .setOutputFacialTransformationMatrixes(true).build());
+                lastTimestamp=0;lastFrameTime=0;frameReady=false;
+                runOnUiThread(()->{if(current(g))bindCamera(g,resolution,mirror,show,fps);});
+            }catch(Exception e){runOnUiThread(()->{if(current(g))showStatus(t("Ошибка запуска: ")+e.getMessage());});}
         });
     }
-
-    private void bindCamera() {
-        ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
-        future.addListener(() -> {
-            try {
-                ProcessCameraProvider provider = future.get();
-                Preview preview = new Preview.Builder().build();
-                preview.setSurfaceProvider(previewView.getSurfaceProvider());
-
-                android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
-                desiredFps = prefs.getInt("fps", 30);
-                String[] dims = prefs.getString("resolution", "640x480").split("x");
-                int width = 640, height = 480;
-                try { width = Integer.parseInt(dims[0]); height = Integer.parseInt(dims[1]); } catch (Exception ignored) {}
-                ImageAnalysis analysis = new ImageAnalysis.Builder()
-                        .setTargetResolution(new Size(width, height))
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                        .build();
-                analysis.setAnalyzer(cameraExecutor, this::analyzeFrame);
-
-                provider.unbindAll();
-                String camera = prefs.getString("camera", "front");
-                CameraSelector selector = "back".equals(camera) ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA;
-                provider.bindToLifecycle(this, selector, preview, analysis);
-            } catch (Exception e) {
-                status.setText(I18n.t(this, "Ошибка камеры: ") + e.getMessage());
+    private void bindCamera(int g,Size resolution,boolean mirror,boolean show,int fps){
+        ListenableFuture<ProcessCameraProvider> future=ProcessCameraProvider.getInstance(this);
+        future.addListener(()->{
+            if(!current(g))return;
+            try{
+                provider=future.get();
+                ImageAnalysis.Builder builder=new ImageAnalysis.Builder().setTargetResolution(resolution)
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888);
+                if(surface.getDisplay()!=null)builder.setTargetRotation(surface.getDisplay().getRotation());
+                analysis=builder.build();analysis.setAnalyzer(cameraExecutor,image->analyzeFrame(image,g,mirror,show,fps));
+                provider.bindToLifecycle(this,mirror?CameraSelector.DEFAULT_FRONT_CAMERA:CameraSelector.DEFAULT_BACK_CAMERA,analysis);
+            }catch(Exception e){showStatus(t("Ошибка камеры: ")+e.getMessage());}
+        },ContextCompat.getMainExecutor(this));
+    }
+    private boolean frameReady;
+    private void analyzeFrame(ImageProxy image,int g,boolean mirror,boolean show,int fps){
+        Bitmap upright=null;
+        try{
+            if(!current(g)||landmarker==null)return;
+            long time=SystemClock.elapsedRealtime();
+            if(lastFrameTime>0&&time-lastFrameTime<1000L/fps)return;
+            lastFrameTime=time;
+            final long timestamp=Math.max(time,lastTimestamp+1);lastTimestamp=timestamp;
+            Bitmap raw=image.toBitmap();
+            int rotation=image.getImageInfo().getRotationDegrees();
+            if(rotation!=0){Matrix matrix=new Matrix();matrix.postRotate(rotation);upright=Bitmap.createBitmap(raw,0,0,raw.getWidth(),raw.getHeight(),matrix,true);if(upright!=raw)raw.recycle();}
+            else upright=raw;
+            // The input is an unmirrored, upright copy of exactly the bitmap that will be shown.
+            // Scaling preserves its full aspect ratio; no independent PreviewView crop or rotation.
+            float scale=Math.min(1f,960f/Math.max(upright.getWidth(),upright.getHeight()));
+            Bitmap model=Bitmap.createScaledBitmap(upright,Math.max(1,Math.round(upright.getWidth()*scale)),Math.max(1,Math.round(upright.getHeight()*scale)),true);
+            if(model==upright)model=upright.copy(Bitmap.Config.ARGB_8888,false);
+            FaceLandmarkerResult result;
+            MPImage input=new BitmapImageBuilder(model).build();
+            try{result=landmarker.detectForVideo(input,timestamp);}finally{input.close();}
+            if(!current(g))return;
+            surface.publish(g,upright,result.faceLandmarks().isEmpty()?null:result.faceLandmarks().get(0),show,mirror);
+            upright=null; // ownership stays with the immutable displayed frame
+            if(!frameReady){
+                frameReady=true;runOnUiThread(()->{if(current(g)){ready=true;updateScan();if(!streaming)status.setVisibility(View.GONE);}});
             }
-        }, ContextCompat.getMainExecutor(this));
+            if(streaming)sendFaceResult(result,System.currentTimeMillis());
+        }catch(Exception e){
+            if(current(g)){frameReady=false;surface.clearIfCurrent(g);runOnUiThread(()->{if(current(g)){ready=false;streaming=false;streamGeneration++;updateScan();showStatus(t("Ошибка кадра: ")+e.getMessage());}});}
+        }finally{if(upright!=null)upright.recycle();image.close();}
     }
-
-    private void analyzeFrame(ImageProxy image) {
-        try {
-            if (landmarker == null) return;
-            long now = System.currentTimeMillis();
-            long frameInterval = 1000L / Math.max(1, desiredFps);
-            if (now - lastProcessedFrameTime < frameInterval) return;
-            lastProcessedFrameTime = now;
-            long timestamp = now;
-            if (timestamp <= lastTimestamp) timestamp = lastTimestamp + 1;
-            lastTimestamp = timestamp;
-
-            // CameraX delivers a single RGBA_8888 plane. MediaPipe FaceLandmarker
-            // accepts ARGB_8888 bitmaps, so copy the frame into a Bitmap first.
-            Bitmap bitmap = Bitmap.createBitmap(image.getWidth(), image.getHeight(), Bitmap.Config.ARGB_8888);
-            bitmap.copyPixelsFromBuffer(image.getPlanes()[0].getBuffer());
-            MPImage mpImage = new BitmapImageBuilder(bitmap).build();
-            ImageProcessingOptions processingOptions = ImageProcessingOptions.builder()
-                    .setRotationDegrees(image.getImageInfo().getRotationDegrees())
-                    .build();
-            landmarker.detectAsync(mpImage, processingOptions, timestamp);
-        } catch (Exception e) {
-            runOnUiThread(() -> status.setText(I18n.t(this, "Ошибка кадра: ") + e.getMessage()));
-        } finally {
-            image.close();
-        }
-    }
-
-    private void onFaceResult(FaceLandmarkerResult result, MPImage input) {
-        boolean show = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("show_points", true);
-        if (result.faceLandmarks() != null && !result.faceLandmarks().isEmpty()) landmarkOverlay.setLandmarks(result.faceLandmarks().get(0), show);
-        else landmarkOverlay.clear();
-        if (!streaming) return;
+    private void sendFaceResult(FaceLandmarkerResult result,long timestamp){
+        if(!streaming)return;
         try {
             JSONObject packet = new JSONObject();
             packet.put("type", "NEUROFACE");
-            packet.put("timestamp", result.timestampMs());
+            packet.put("timestamp", timestamp);
 
             JSONArray faces = new JSONArray();
             for (int faceIndex = 0; faceIndex < result.faceLandmarks().size(); faceIndex++) {
@@ -376,53 +262,38 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
-    private void toggleStreaming() {
-        if (!streaming) {
-            String ip = ipInput.getText().toString().trim();
-            String port = portInput.getText().toString().trim();
-            if (ip.isEmpty()) {
-                status.setText(I18n.t(this, "Введи IP компьютера"));
-                return;
-            }
-            try {
-                int parsedPort = Integer.parseInt(port);
-                if (parsedPort < 1 || parsedPort > 65535) throw new NumberFormatException();
-                targetPort = parsedPort;
-            } catch (Exception e) {
-                status.setText(I18n.t(this, "Неверный UDP-порт"));
-                return;
-            }
-            targetIp = ip;
-            getSharedPreferences("settings", MODE_PRIVATE).edit().putString("ip", ip).putInt("port", targetPort).apply();
-            streaming = true;
-            startButton.setText(I18n.t(this, "ОСТАНОВИТЬ"));
-            status.setText(I18n.t(this, "Отправка данных на ") + targetIp + ":" + targetPort);
-        } else {
-            streaming = false;
-            startButton.setText(I18n.t(this, "НАЧАТЬ ОТСЛЕЖИВАНИЕ"));
-            status.setText(I18n.t(this, "Отслеживание остановлено"));
-        }
+    private void showStatus(String s){status.setText(s);status.setVisibility(View.VISIBLE);}
+    private void updateScan(){
+        scanTitle.setText(t(streaming?"Остановить сканирование":"Начать сканирование"));
+        scanButton.setContentDescription(scanTitle.getText());scanButton.setEnabled(ready);scanButton.setAlpha(ready?1f:.68f);
     }
-
-    private void sendUdp(String data) {
-        networkExecutor.execute(() -> {
-            try (DatagramSocket socket = new DatagramSocket()) {
-                byte[] bytes = data.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                InetAddress address = InetAddress.getByName(targetIp);
-                DatagramPacket packet = new DatagramPacket(bytes, bytes.length, address, targetPort);
-                socket.send(packet);
-            } catch (Exception e) {
-                runOnUiThread(() -> status.setText(I18n.t(this, "Сеть: ") + e.getMessage()));
-            }
+    private void toggleStreaming(){
+        if(!ready)return;
+        streamGeneration++;
+        if(streaming){streaming=false;status.setVisibility(View.GONE);}
+        else{
+            SharedPreferences p=getSharedPreferences("settings",MODE_PRIVATE);
+            targetIp=p.getString("ip","192.168.0.36").trim();targetPort=p.getInt("port",11111);
+            if(targetIp.isEmpty()||targetPort<1||targetPort>65535){showStatus(t("Введи IP компьютера"));startActivity(new Intent(this,SettingsActivity.class));return;}
+            streaming=true;showStatus(t("Отправка данных на ")+targetIp+":"+targetPort);
+        }updateScan();
+    }
+    private void sendUdp(String data){
+        final int session=streamGeneration,port=targetPort;final String host=targetIp;
+        if(networkExecutor.isShutdown())return;
+        networkExecutor.execute(()->{
+            if(!streaming||session!=streamGeneration)return;
+            try(DatagramSocket socket=new DatagramSocket()){
+                byte[] bytes=data.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                InetAddress address=InetAddress.getByName(host);
+                if(streaming&&session==streamGeneration)socket.send(new DatagramPacket(bytes,bytes.length,address,port));
+            }catch(Exception e){runOnUiThread(()->{if(streaming&&session==streamGeneration)showStatus(t("Сеть: ")+e.getMessage());});}
         });
     }
-
-    @Override
-    protected void onDestroy() {
-        streaming = false;
-        if (landmarker != null) landmarker.close();
-        if (cameraExecutor != null) cameraExecutor.shutdown();
-        if (networkExecutor != null) networkExecutor.shutdown();
-        super.onDestroy();
+    @Override protected void onDestroy(){
+        destroyed=true;active=false;streaming=false;generation++;surface.reset(generation);
+        if(provider!=null&&analysis!=null){analysis.clearAnalyzer();provider.unbind(analysis);}
+        cameraExecutor.execute(()->{if(landmarker!=null){landmarker.close();landmarker=null;}});
+        cameraExecutor.shutdown();networkExecutor.shutdownNow();super.onDestroy();
     }
 }

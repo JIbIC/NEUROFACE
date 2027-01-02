@@ -40,32 +40,12 @@ jobs:
             -o app/src/main/assets/face_landmarker.task
           test -s app/src/main/assets/face_landmarker.task
 
-      - name: Clean legacy 1.3.0 release notes
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify coordinate mapping
         run: |
-          gh api --method PATCH repos/JIbIC/NEUROFACE/releases/506792947 \
-            -f body='## inZOI Face Studio 1.3.0
+          mkdir -p /tmp/neuroface-tests
+          javac -d /tmp/neuroface-tests app/src/main/java/com/neuroface/app/PreviewGeometry.java tests/PreviewGeometryTest.java
+          java -cp /tmp/neuroface-tests com.neuroface.app.PreviewGeometryTest
 
-          Предыдущий стабильный выпуск приложения NEUROFACE.
-
-          ### Возможности
-          - Анализ лица по фотографиям: до 6 снимков с разных ракурсов.
-          - Измерение пропорций лица по ключевым точкам MediaPipe.
-          - Отчёт по зонам лица: глаза, брови, нос, скулы, губы, челюсть и профиль.
-          - Захват лица с камеры в реальном времени.
-          - Выбор языка интерфейса.
-
-          ### Установка
-          1. Скачайте APK ниже.
-          2. Откройте файл на Android и подтвердите установку.
-          3. Если Android запросит разрешение, разрешите установку из этого источника.
-
-          **Важно:** приложение помогает анализировать геометрию лица, но пока не переводит измерения в точные значения ползунков редактора inZOI. Совместимость с официальным протоколом Live Link не гарантируется.
-
-          Неофициальный фанатский инструмент. Не связан с KRAFTON или inZOI.'
-      
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
@@ -80,20 +60,20 @@ jobs:
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && '1.5.0' || github.ref_name }}
-          name: NEUROFACE ${{ github.ref == 'refs/heads/main' && 'v1.5.0' || github.ref_name }}
+          tag_name: ${{ github.ref == 'refs/heads/main' && '1.6.0' || github.ref_name }}
+          name: NEUROFACE ${{ github.ref == 'refs/heads/main' && 'v1.6.0' || github.ref_name }}
           generate_release_notes: false
           body: |
-            ## inZOI Face Studio 1.5.0
+            ## inZOI Face Studio 1.6.0
 
             Android-инструмент для анализа геометрии лица и facial capture.
 
-            ### Новое в версии 1.5.0
-            - Новая яркая иконка приложения в стиле inZOI.
-            - Отдельный экран настроек: язык, показ точек лица, IP и UDP-порт.
-            - Настройки камеры: фронтальная или основная камера, разрешение, частота кадров и качество обработки.
-            - Сохранение параметров между запусками.
-            - Точки MediaPipe можно включать и выключать поверх предпросмотра.
+            ### Новое в версии 1.6.0
+            - Интерфейс по утверждённому макету: логотип, иконка, фиолетовая кнопка сканирования, рамка камеры, нижние вкладки и настройки-карточки.
+            - Предпросмотр показывает тот же кадр, по которому модель вычислила точки, с общим масштабированием, поворотом и зеркалированием.
+            - Настройки сохраняются сразу; параметры видео применяются при возврате на главный экран.
+            - Вкладка «Отчёт» сохраняет анализ до шести фотографий.
+            - Частота синхронного предпросмотра зависит от производительности распознавания.
 
             ### Что внутри
             - Анализ до 6 фотографий лица с разных ракурсов.
