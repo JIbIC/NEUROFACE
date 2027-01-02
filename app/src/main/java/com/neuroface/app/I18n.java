@@ -70,6 +70,15 @@ public final class I18n {
         add("ПОЛНЫЙ ГЕОМЕТРИЧЕСКИЙ ПРОФИЛЬ ЛИЦА","FULL GEOMETRIC FACE PROFILE","完整面部几何档案","VOLLSTÄNDIGES GEOMETRISCHES GESICHTSPROFIL","PROFIL GÉOMÉTRIQUE COMPLET DU VISAGE","PERFIL GEOMÉTRICO FACIAL COMPLETO","顔の完全な幾何学的プロフィール","전체 얼굴 기하 프로필");
         add("КАК ИСПОЛЬЗОВАТЬ В inZOI","HOW TO USE IN inZOI","如何在 inZOI 中使用","VERWENDUNG IN inZOI","UTILISATION DANS inZOI","CÓMO USARLO EN inZOI","inZOIでの使い方","inZOI에서 사용하는 방법");
         add("ТОЧНОСТЬ И ОГРАНИЧЕНИЯ","ACCURACY AND LIMITATIONS","准确性与限制","GENAUIGKEIT UND EINSCHRÄNKUNGEN","PRÉCISION ET LIMITES","PRECISIÓN Y LIMITACIONES","精度と制限","정확도 및 제한 사항");
+
+        add("ОБЩАЯ ФОРМА И ПРОПОРЦИИ","OVERALL SHAPE AND PROPORTIONS","整体形状与比例","GESAMTFORM UND PROPORTIONEN","FORME GÉNÉRALE ET PROPORTIONS","FORMA GENERAL Y PROPORCIONES","全体の形状と比率","전체 형태 및 비율");
+        add("ЛОБ И БРОВИ","FOREHEAD AND EYEBROWS","额头与眉毛","STIRN UND AUGENBRAUEN","FRONT ET SOURCILS","FRENTE Y CEJAS","額と眉","이마와 눈썹");
+        add("ГЛАЗА И ВЗГЛЯД","EYES AND GAZE","眼睛与眼神","AUGEN UND BLICK","YEUX ET REGARD","OJOS Y MIRADA","目と視線","눈과 시선");
+        add("НОС","NOSE","鼻子","NASE","NEZ","NARIZ","鼻","코");
+        add("СКУЛЫ И ЩЁКИ","CHEEKBONES AND CHEEKS","颧骨与脸颊","WANGENKNOCHEN UND WANGEN","POMMETTES ET JOUES","PÓMULOS Y MEJILLAS","頬骨と頬","광대뼈와 볼");
+        add("РОТ И ГУБЫ","MOUTH AND LIPS","嘴与嘴唇","MUND UND LIPPEN","BOUCHE ET LÈVRES","BOCA Y LABIOS","口と唇","입과 입술");
+        add("ЧЕЛЮСТЬ И ПОДБОРОДОК","JAW AND CHIN","下颌与下巴","KIEFER UND KINN","MÂCHOIRE ET MENTON","MANDÍBULA Y BARBILLA","顎とあご先","턱과 턱끝");
+        add("ГЛУБИНА И ПРОФИЛЬ","DEPTH AND PROFILE","深度与侧面轮廓","TIEFE UND PROFIL","PROFONDEUR ET PROFIL","PROFUNDIDAD Y PERFIL","奥行きと横顔","깊이와 측면");
     }
     private static void add(String key,String... values){ TRANSLATIONS.put(key,values); }
 }
