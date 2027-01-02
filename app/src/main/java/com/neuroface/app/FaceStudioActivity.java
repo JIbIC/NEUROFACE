@@ -148,21 +148,26 @@ public class FaceStudioActivity extends AppCompatActivity {
         root.setBackgroundColor(android.graphics.Color.rgb(12,16,27));
 
         TextView title = new TextView(this);
-        title.setText("СОЗДАТЬ СВОЕГО ZOI");
+        title.setText(I18n.t(this, "СОЗДАТЬ СВОЕГО ZOI"));
         title.setTextColor(android.graphics.Color.WHITE);
         title.setTextSize(24);
         title.setTypeface(null,android.graphics.Typeface.BOLD);
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("ПОЛНЫЙ АНАЛИЗ ПРОПОРЦИЙ ЛИЦА ДЛЯ inZOI");
+        subtitle.setText(I18n.t(this, "ПОЛНЫЙ АНАЛИЗ ПРОПОРЦИЙ ЛИЦА ДЛЯ inZOI"));
         subtitle.setTextColor(android.graphics.Color.rgb(130,155,180));
         subtitle.setTextSize(10);
         subtitle.setPadding(0,dp(3),0,dp(8));
         root.addView(subtitle);
+        Button languageButton = new Button(this);
+        languageButton.setText("ЯЗЫК / LANGUAGE");
+        languageButton.setAllCaps(false);
+        languageButton.setOnClickListener(v -> I18n.showPicker(this, languageButton, this::recreate));
+        root.addView(languageButton, new LinearLayout.LayoutParams(-1, dp(38)));
 
         TextView guide = new TextView(this);
-        guide.setText("Сделай 3–6 фото: анфас, поворот влево и вправо, оба профиля и ещё один удобный ракурс. Нейтральное выражение, ровный свет, без фильтров. Не меняй расстояние до камеры слишком сильно.");
+        guide.setText(I18n.t(this, "Сделай 3–6 фото: анфас, поворот влево и вправо, оба профиля и ещё один удобный ракурс. Нейтральное выражение, ровный свет, без фильтров. Не меняй расстояние до камеры слишком сильно."));
         guide.setTextColor(android.graphics.Color.rgb(170,190,210));
         guide.setTextSize(12);
         guide.setPadding(0,dp(3),0,dp(7));
@@ -174,7 +179,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         root.addView(previewView,new LinearLayout.LayoutParams(-1,0,1.05f));
 
         captureButton = new Button(this);
-        captureButton.setText("СДЕЛАТЬ ФОТО");
+        captureButton.setText(I18n.t(this, "СДЕЛАТЬ ФОТО"));
         captureButton.setAllCaps(false);
         captureButton.setOnClickListener(v -> capturePhoto());
         LinearLayout.LayoutParams captureParams = new LinearLayout.LayoutParams(-1,dp(46));
@@ -182,7 +187,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         root.addView(captureButton,captureParams);
 
         galleryButton = new Button(this);
-        galleryButton.setText("ДОБАВИТЬ ФОТО ИЗ ГАЛЕРЕИ");
+        galleryButton.setText(I18n.t(this, "ДОБАВИТЬ ФОТО ИЗ ГАЛЕРЕИ"));
         galleryButton.setAllCaps(false);
         galleryButton.setOnClickListener(v -> openGallery());
         LinearLayout.LayoutParams galleryParams = new LinearLayout.LayoutParams(-1,dp(44));
@@ -190,7 +195,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         root.addView(galleryButton,galleryParams);
 
         status = new TextView(this);
-        status.setText("Камера запускается…");
+        status.setText(I18n.t(this, "Камера запускается…"));
         status.setTextColor(android.graphics.Color.CYAN);
         status.setTextSize(12);
         status.setGravity(Gravity.CENTER);
@@ -198,14 +203,14 @@ public class FaceStudioActivity extends AppCompatActivity {
         root.addView(status);
 
         analyzeButton = new Button(this);
-        analyzeButton.setText("ПОСТРОИТЬ МОЙ ПРОФИЛЬ ЛИЦА");
+        analyzeButton.setText(I18n.t(this, "ПОСТРОИТЬ МОЙ ПРОФИЛЬ ЛИЦА"));
         analyzeButton.setAllCaps(false);
         analyzeButton.setEnabled(false);
         analyzeButton.setOnClickListener(v -> analyzePhotos());
         root.addView(analyzeButton,new LinearLayout.LayoutParams(-1,dp(48)));
 
         report = new TextView(this);
-        report.setText("Добавь от 3 до 6 фотографий, чтобы построить профиль.");
+        report.setText(I18n.t(this, "Добавь от 3 до 6 фотографий, чтобы построить профиль."));
         report.setTextColor(android.graphics.Color.WHITE);
         report.setTextSize(13);
         report.setPadding(0,dp(8),0,dp(8));
@@ -219,7 +224,7 @@ public class FaceStudioActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults);
         if (requestCode == CAMERA_PERMISSION && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) bindCamera();
-        else status.setText("Для Face Studio нужен доступ к камере");
+        else status.setText(I18n.t(this, "Для Face Studio нужен доступ к камере"));
     }
 
     private void bindCamera() {
@@ -294,7 +299,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         if (imageCapture == null || analyzing || capturedPhotos.size() >= MAX_PHOTOS) return;
         File directory = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
         if (directory == null) {
-            status.setText("Не удалось открыть хранилище фотографий");
+            status.setText(I18n.t(this, "Не удалось открыть хранилище фотографий"));
             return;
         }
         if (!directory.exists()) directory.mkdirs();
@@ -321,7 +326,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         if (analyzing || capturedPhotos.size() < 3 || capturedPhotos.size() > MAX_PHOTOS) return;
         analyzing = true;
         updatePhotoStatus("Анализирую");
-        status.setText("Анализирую геометрию лица…");
+        status.setText(I18n.t(this, "Анализирую геометрию лица…"));
         cameraExecutor.execute(() -> {
             ArrayList<double[]> measurements = new ArrayList<>();
             int failed = 0;
@@ -353,7 +358,7 @@ public class FaceStudioActivity extends AppCompatActivity {
                 final String message = ex.getMessage() == null ? ex.toString() : ex.getMessage();
                 if (landmarker != null) landmarker.close();
                 runOnUiThread(() -> {
-                    status.setText("Ошибка анализа");
+                    status.setText(I18n.t(this, "Ошибка анализа"));
                     report.setText(message);
                     analyzing = false;
                     updatePhotoStatus("Готово");
@@ -363,8 +368,8 @@ public class FaceStudioActivity extends AppCompatActivity {
             if (landmarker != null) landmarker.close();
             if (measurements.isEmpty()) {
                 runOnUiThread(() -> {
-                    status.setText("Лицо не распознано");
-                    report.setText("Не удалось распознать лицо. Попробуй кадры анфас и в три четверти при хорошем освещении. Не используй групповые фотографии.");
+                    status.setText(I18n.t(this, "Лицо не распознано"));
+                    report.setText(I18n.t(this, "Не удалось распознать лицо. Попробуй кадры анфас и в три четверти при хорошем освещении. Не используй групповые фотографии."));
                     analyzing = false;
                     updatePhotoStatus("Попробуй ещё раз");
                 });
@@ -442,9 +447,9 @@ public class FaceStudioActivity extends AppCompatActivity {
         sb.append("Успешно распознано: ").append(accepted).append(" из ").append(total).append(" кадров\n");
         sb.append("Измерено характеристик: ").append(NAMES.length).append("\n\n");
         for (int g=0;g<GROUPS.length;g++) {
-            sb.append("◆ ").append(GROUPS[g]).append("\n");
+            sb.append("◆ ").append(I18n.t(this, GROUPS[g])).append("\n");
             for (int i=GROUP_RANGES[g][0];i<GROUP_RANGES[g][1];i++) {
-                sb.append("• ").append(NAMES[i]).append(": ")
+                sb.append("• ").append(I18n.t(this, NAMES[i])).append(": ")
                   .append(String.format(Locale.US,"%.4f",avg[i]));
                 if (sd[i] > 0.025) sb.append("  (разброс ракурсов: ").append(String.format(Locale.US,"%.3f",sd[i])).append(")");
                 sb.append("\n");
