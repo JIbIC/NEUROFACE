@@ -57,14 +57,15 @@ public class FaceStudioActivity extends AppCompatActivity {
     private TextView bridgeButton;
     private double[] bridgeValues;
     private int bridgeCount;
-    private final androidx.activity.result.ActivityResultLauncher<com.journeyapps.barcodescanner.ScanOptions> scanner=
-        registerForActivityResult(new com.journeyapps.barcodescanner.ScanContract(),r->{
-            if(r.getContents()!=null)transfer(r.getContents(),null);
+    private final androidx.activity.result.ActivityResultLauncher<Intent> scanner=
+        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),r->{
+            if(r.getResultCode()!=RESULT_OK||r.getData()==null)return;
+            String value=r.getData().getStringExtra("bridgeQr");
+            if(value!=null)transfer(value,null);
         });
     private String label(String ru,String en){return "ru".equals(I18n.language(this))?ru:en;}
     private void scanBridge(){
-        scanner.launch(new com.journeyapps.barcodescanner.ScanOptions().setDesiredBarcodeFormats("QR_CODE")
-            .setPrompt(label("Наведи камеру на QR-код Bridge","Scan the Bridge QR code")).setBeepEnabled(false).setOrientationLocked(false));
+        scanner.launch(new Intent(this,BridgeScanActivity.class));
     }
     private void bridgeMenu(){
         var prefs=getSharedPreferences("bridge",MODE_PRIVATE);

@@ -33,7 +33,7 @@
      <StackPanel>
       <TextBlock Style="{StaticResource Head}" Text="Телефон"/>
       <TextBlock x:Name="Address" Style="{StaticResource Hint}" Margin="0,4,0,14"/>
-      <Border x:Name="Tile" Background="White" HorizontalAlignment="Center" Width="212" Height="212" CornerRadius="16" Padding="7">
+      <Border x:Name="Tile" Background="White" HorizontalAlignment="Center" Width="260" Height="260" CornerRadius="16" Padding="8">
        <Grid><Image x:Name="Qr" RenderOptions.BitmapScalingMode="NearestNeighbor"/><TextBlock x:Name="Linked" Visibility="Collapsed" Text="✓" Foreground="#DCC7FF" FontSize="86" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
       </Border>
       <TextBlock x:Name="Instructions" Style="{StaticResource Hint}" Margin="0,14,0,12" MinHeight="63"/>
