@@ -24,7 +24,10 @@ public partial class MainWindow:Window {
     bool quitting,busy;
     [STAThread] public static int Main(string[] args){
         try{
-            if(args.Contains("--test")){Smoke.Run().GetAwaiter().GetResult();return 0;}
+            if(args.Contains("--test")){
+                Smoke.Run().GetAwaiter().GetResult();
+                return Vision.CheckRuntime();
+            }
             using var mutex=new Mutex(true,@"Local\FaceStudioBridge",out var first);
             using var show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\FaceStudioShow");
             if(!first){show.Set();return 0;}
@@ -44,8 +47,8 @@ public partial class MainWindow:Window {
         InitializeComponent();
         server=new Receiver(Receiver.Root);
         server.Received+=file=>Dispatcher.InvokeAsync(()=>{Refresh();if(file!=""){
-            Instructions.Text="Профиль сохранён. Нажмите «Посмотреть отчёт» и используйте измерения при ручной настройке лица в inZOI.";
-            tray.ShowBalloonTip(4000,"Профиль получен","Откройте Bridge → Посмотреть отчёт",Forms.ToolTipIcon.Info);
+            Instructions.Text="Профиль сохранён. Откройте «Калибровка лица» и выберите «Создать ZOI» после измерения пар.";
+            tray.ShowBalloonTip(4000,"Профиль получен","Откройте Bridge → Калибровка лица",Forms.ToolTipIcon.Info);
         }});
         server.Diagnostic+=message=>Dispatcher.InvokeAsync(()=>Instructions.Text=message);
         server.Start();
@@ -110,7 +113,7 @@ public partial class MainWindow:Window {
         Count.Text=files.Length.ToString();latest=files.FirstOrDefault()?.FullName;
         Last.Text=latest==null?"Здесь появятся измерения с телефона. Фотографии останутся на устройстве.":"Последний профиль  ·  "+files[0].LastWriteTime.ToString("dd.MM.yyyy   HH:mm")+"\n40 измерений и текст отчёта";
         ReportButton.IsEnabled=latest!=null;
-        if(linked&&latest!=null)Instructions.Text="Откройте «Посмотреть отчёт» для ручной настройки лица в inZOI. Новый профиль можно отправить с телефона под результатами анализа.";
+        if(linked&&latest!=null)Instructions.Text="Для создания копии ZOI откройте «Калибровка лица». Нужен профиль из Android 2.2 или новее.";
     }
     void PairClick(object sender,RoutedEventArgs e){
         if(server.Paired&&MessageBox.Show("Отключить телефон? Сохранённые профили останутся.","Bridge",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;

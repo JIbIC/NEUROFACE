@@ -11,12 +11,13 @@ final class BridgeClient {
     static final int PORT=38471;
     static class Rejected extends IOException {}
     static class Unconfirmed extends IOException {}
-    static String transfer(String qr,double[] profile,String report,String fallback) throws Exception {
+    static String transfer(String qr,double[] profile,String report,String fallback,double[] front) throws Exception {
         String[] parts=qr.split("\\|",-1);
         if(parts.length!=4||!"ZOI2".equals(parts[0])||!parts[1].matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
             ||!parts[2].matches("[A-F0-9]{64}")||!parts[3].matches("[A-F0-9]{64}"))throw new IOException();
         JSONObject body=new JSONObject().put("token",parts[3]).put("op",profile==null?"pair":"profile");
         if(profile!=null)body.put("values",new JSONArray(profile)).put("report",report);
+        if(front!=null)body.put("frontXY",new JSONArray(front));
         byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
         Exception failure=null;
         var seen=new java.util.HashSet<InetAddress>();

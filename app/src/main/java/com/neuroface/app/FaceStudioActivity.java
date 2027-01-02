@@ -52,8 +52,8 @@ public class FaceStudioActivity extends AppCompatActivity {
             !ready?label("Bridge  ·  ПК привязан","Bridge  ·  PC paired"):
             sent?label("Отправить ещё раз","Send again"):label("Отправить на ПК","Send to PC"));
         guide.setText(failedTransfer?label("Проверь Bridge и общую сеть. Для смены ПК нажми Bridge вверху.","Check Bridge and your local network. Tap Bridge above to change PC."):
-            sent?label("Профиль сохранён. На ПК открой «Профили лица» → «Посмотреть отчёт».","Saved. In Windows Bridge, open the latest report."):
-            ready?label("Bridge передаст 40 измерений и отчёт. Фотографии останутся на телефоне.","Bridge sends 40 measurements and a report. Photos stay on your phone."):photoGuide);
+            sent?label("Профиль сохранён. На ПК открой «Калибровка лица» → «Создать ZOI».","Saved. In Windows Bridge open calibration to create a ZOI."):
+            ready?label("Bridge передаст точки лица, 40 измерений и отчёт. Фотографии останутся на телефоне.","Bridge sends facial landmarks, 40 measurements and a report. Photos stay on your phone."):photoGuide);
     }
     private void primaryBridge(){
         if(transferring||analyzing)return;
@@ -66,7 +66,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             .setPositiveButton(label("Отправить","Send"),(d,i)->transfer(code,bridgeValues))
             .setNegativeButton(android.R.string.cancel,null).show();
     }
-    private double[] bridgeValues;
+    private double[] bridgeValues, frontXY;
     private int bridgeCount;
     private final androidx.activity.result.ActivityResultLauncher<Intent> scanner=
         registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),r->{
@@ -85,7 +85,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         if(code==null){scanBridge();return;}
         var dialog=new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Face Studio Bridge")
             .setMessage(bridgeValues==null?label("ПК привязан. Сначала выполни анализ фото.","PC paired. Analyze your photos first."):
-              label("На ПК будут отправлены 40 измерений и отчёт без фотографий.","Send 40 measurements and a report without photos."))
+              label("На ПК будут отправлены точки лица, 40 измерений и отчёт без фотографий.","Send facial landmarks, 40 measurements and a report without photos."))
             .setNegativeButton(label("Отмена","Cancel"),null)
             .setNeutralButton(label("Забыть ПК","Forget PC"),(d,i)->{prefs.edit().clear().apply();sent=false;failedTransfer=false;refreshBridge();});
         if(bridgeValues==null)dialog.setPositiveButton(label("Проверить связь","Check connection"),(d,i)->transfer(code,null));
@@ -125,12 +125,13 @@ public class FaceStudioActivity extends AppCompatActivity {
     }
     private void transfer(String code,double[] values){
         String message=fullReport;
+        double[] points=values==null?null:frontXY;
         String fallback=getSharedPreferences("settings",MODE_PRIVATE).getString("ip","");
         transferring=true;failedTransfer=false;refreshBridge();
         new Thread(()->{
             Exception failure=null;
             try{
-                String saved=BridgeClient.transfer(code,values,message,fallback);
+                String saved=BridgeClient.transfer(code,values,message,fallback,points);
                 if(!getSharedPreferences("bridge",MODE_PRIVATE).edit().putString("pc",saved).commit())
                     throw new java.io.IOException();
             }catch(Exception e){failure=e;}
@@ -260,7 +261,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         clear.setOnClickListener(v->{
             if(analyzing||transferring)return;
             for(File f:capturedPhotos)f.delete();
-            capturedPhotos.clear();fullReport="";bridgeValues=null;bridgeCount=0;sent=false;failedTransfer=false;
+            capturedPhotos.clear();fullReport="";frontXY=null;bridgeValues=null;bridgeCount=0;sent=false;failedTransfer=false;
             report.setText(I18n.t(this,"Добавь от 3 до 6 фотографий, чтобы построить профиль."));
             updatePhotoStatus(label("Выбор очищен","Selection cleared"));
         });
@@ -287,7 +288,7 @@ public class FaceStudioActivity extends AppCompatActivity {
     private void updatePhotoStatus(String prefix) {
         if(bridgeCount!=capturedPhotos.size()||analyzing){
             if(bridgeValues!=null)report.setText(label("Построй профиль заново для выбранных фотографий.","Build a new profile for these photos."));
-            bridgeValues=null;sent=false;failedTransfer=false;
+            frontXY=null;bridgeValues=null;sent=false;failedTransfer=false;
         }
         refreshBridge();
         status.setText(prefix + " · " + I18n.t(this, "фото: ") + capturedPhotos.size() + "/6");
@@ -342,6 +343,8 @@ public class FaceStudioActivity extends AppCompatActivity {
         status.setText(I18n.t(this, "Анализирую геометрию лица…"));
         analysisExecutor.execute(() -> {
             ArrayList<double[]> measurements = new ArrayList<>();
+            double[] front=new double[936];
+            double score=Double.POSITIVE_INFINITY;
             int failed = 0;
             FaceLandmarker landmarker = null;
             try {
@@ -364,6 +367,18 @@ public class FaceStudioActivity extends AppCompatActivity {
                         double fh = dist(p,10,152);
                         if (fw <= 0.0001 || fh <= 0.0001) { failed++; continue; }
                         measurements.add(measure(p,fw,fh));
+                        double w=bitmap.getWidth(),h=bitmap.getHeight();
+                        double dx=(p.get(263).x()-p.get(33).x())*w,dy=(p.get(263).y()-p.get(33).y())*h;
+                        double nx=(p.get(1).x()-(p.get(33).x()+p.get(263).x())*.5)*w;
+                        double ny=(p.get(1).y()-(p.get(33).y()+p.get(263).y())*.5)*h;
+                        double yaw=Math.abs(nx*dx+ny*dy)/(dx*dx+dy*dy);
+                        if(dx>0&&yaw<score){
+                            score=yaw;
+                            for(int i=0;i<468;i++){
+                                front[2*i]=p.get(i).x()*w;
+                                front[2*i+1]=p.get(i).y()*h;
+                            }
+                        }
                     } catch (Exception ex) { failed++; }
                     finally { if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle(); }
                 }
@@ -388,6 +403,14 @@ public class FaceStudioActivity extends AppCompatActivity {
                 });
                 return;
             }
+            if(score>.22){
+                runOnUiThread(()->{
+                    analyzing=false;
+                    report.setText(label("Добавь чёткий снимок строго анфас и повтори анализ.","Include a clear front-facing photo and retry."));
+                    updatePhotoStatus(label("Нужен анфас","Front view required"));
+                });
+                return;
+            }
             double[] avg = new double[NAMES.length];
             double[] variance = new double[NAMES.length];
             for (double[] m : measurements) for (int i=0;i<avg.length;i++) avg[i] += m[i];
@@ -398,8 +421,8 @@ public class FaceStudioActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 status.setText(I18n.t(this, "Профиль построен") + " · " + I18n.t(this, "Успешно распознано: ") + measurements.size() + "/" + capturedPhotos.size());
                 fullReport=output;
-                report.setText(label("Профиль готов. Отправь его в Bridge для просмотра на ПК. Автоматическое создание лица пока недоступно.","Profile ready. Send it to Bridge for review. Automatic face creation is not available yet."));
-                bridgeValues=avg;bridgeCount=capturedPhotos.size();
+                report.setText(label("Профиль готов. Bridge сможет создать копию персонажа после калибровки.","Profile ready. Calibrate in Windows Bridge to create a new preset."));
+                frontXY=front;bridgeValues=avg;bridgeCount=capturedPhotos.size();
                 analyzing = false;
                 updatePhotoStatus("Анализ завершён");
             });

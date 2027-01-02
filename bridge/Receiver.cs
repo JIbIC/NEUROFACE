@@ -117,10 +117,16 @@ internal sealed class Receiver : IDisposable {
                 var values=obj.GetProperty("values").EnumerateArray().Select(x=>x.GetDouble()).ToArray();
                 string report=obj.GetProperty("report").GetString()??"";
                 if(values.Length!=40||values.Any(x=>!double.IsFinite(x))||report.Length is <1 or >24000)return;
+                double[]? frontXY=null;
+                if(obj.TryGetProperty("frontXY",out var points)){
+                    if(points.GetArrayLength()!=936)return;
+                    frontXY=points.EnumerateArray().Select(p=>p.GetDouble()).ToArray();
+                    if(frontXY.Any(v=>!double.IsFinite(v)||Math.Abs(v)>100000))return;
+                }
                 var now=DateTime.UtcNow;
                 string id=now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N")[..8];
                 string file=Path.Combine(Profiles,id+".json");
-                File.WriteAllText(file+".tmp",JsonSerializer.Serialize(new{schema="studio.profile.v1",now,values,report},new JsonSerializerOptions{WriteIndented=true,Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping}));
+                File.WriteAllText(file+".tmp",JsonSerializer.Serialize(new{schema=frontXY==null?"studio.profile.v1":"studio.profile.v2",now,values,report,frontXY},new JsonSerializerOptions{WriteIndented=true,Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping}));
                 File.Move(file+".tmp",file);
                 result=file;
             }else return;

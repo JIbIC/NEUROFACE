@@ -20,6 +20,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Package offline face detector
+        working-directory: bridge/vision
+        run: |
+          npm pack @mediapipe/tasks-vision@0.10.21 --ignore-scripts
+          if ($LASTEXITCODE) { throw "MediaPipe package unavailable" }
+          tar -xf mediapipe-tasks-vision-0.10.21.tgz
+          Copy-Item package/vision_bundle.mjs vision_bundle.js
+          Copy-Item package/wasm . -Recurse
+          foreach ($n in 'LICENSE','NOTICE') { if (Test-Path "package/$n") { Copy-Item "package/$n" . } }
+          Remove-Item package -Recurse -Force
+          Remove-Item mediapipe-tasks-vision-0.10.21.tgz
+          curl.exe -fL --retry 3 https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task -o face_landmarker.task
+          if ($LASTEXITCODE -or (Get-Item face_landmarker.task).Length -lt 1000000) { throw "Missing model" }
       - name: Publish Windows Bridge
         working-directory: bridge
         run: dotnet publish Bridge.csproj -c Release -r win-x64 --self-contained true -o publish -p:DebugType=None
@@ -118,7 +131,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/studio.jks" \
             --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
             --out app-release.apk app/build/outputs/apk/release/app-release-unsigned.apk
-          tag=2.1.1
+          tag=2.2.0
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then tag="$GITHUB_REF_NAME"; fi
           java tools/SignBridge.java "$RUNNER_TEMP/studio.jks" FaceStudioBridge-Setup-x64.exe "$tag"
           echo "path=app-release.apk" >> "$GITHUB_OUTPUT"
@@ -163,29 +176,17 @@ jobs:
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && '2.1.1' || github.ref_name }}
-          name: inZOI Face Studio ${{ github.ref == 'refs/heads/main' && 'v2.1.1' || github.ref_name }}
+          tag_name: ${{ github.ref == 'refs/heads/main' && '2.2.0' || github.ref_name }}
+          name: inZOI Face Studio ${{ github.ref == 'refs/heads/main' && 'v2.2.0' || github.ref_name }}
           generate_release_notes: false
           body: |
-            ## inZOI Face Studio 2.1.1
+            ## inZOI Face Studio 2.2.0
 
-            ### Подключение Bridge
-            - Если у ПК несколько локальных IPv4, в Bridge можно выбрать адрес для QR-кода. Щелчок по коду увеличивает его.
-            - Android проверяет адрес из QR, при необходимости пробует IP из настроек захвата и поиск по локальной сети. Сертификат ПК проверяется при каждой попытке.
-            - При ошибке можно исправить IP и повторить запрос. Устаревший QR требует нового сканирования.
-            - Проверка связи доступна в меню Bridge до загрузки профиля.
-
-            ### Установка
-            - На Android установите **app-release.apk** поверх 2.1.0.
-            - На Windows x64 установите **FaceStudioBridge-Setup-x64.exe**. Файл .sig нужен только для автоматической проверки подписи.
-            - В одной домашней сети откройте «Создание своего ZOI» → «Подключить ПК через Bridge», отсканируйте QR-код с ПК. После анализа фото нажмите «Отправить на ПК» под отчётом.
-
-            ### Windows Bridge
-            - Ярлык, трей, автозапуск по выбору, проверка и автоматическая установка обновлений с проверкой подписи.
-            - По локальной сети передаются 40 измерений и отчёт. Фотографии остаются на телефоне.
-            - Резервные копии выбранных файлов пресетов и восстановление в новый файл.
-
-            Профиль JSON пока не импортируется в inZOI. Игровые сохранения не изменяются.
+            ### Создание ZOI · эксперимент
+            - Установите APK и Bridge 2.2.0. Для Windows нужен Microsoft Edge WebView2 Runtime. Прежде чем начать, сохраните копию MyAppearances.
+            - Заново отправьте профиль с Android. Теперь он содержит 468 точек анфас. Фото остаются на телефоне.
+            - Откройте «Калибровка лица», начните с пробной серии. Нажмите «Подготовить запуск по F8». В окне игры наведите курсор на цветную карточку и нажмите F8. Для ручной рамки используйте F6 → F7 → F8. Esc останавливает прогон.
+            - После измерения пар закройте игру и нажмите «Создать ZOI по профилю телефона». Пробная серия меняет максимум три параметра. Миниатюра копии остаётся исходной. Сходство и работа в игре ещё не проверены.
 
             ${{ steps.signing.outputs.notice }}
 

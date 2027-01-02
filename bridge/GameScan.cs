@@ -11,7 +11,7 @@ using System.Collections.Generic;
 using Run=Studio.CalibrationData.Run;
 
 namespace Studio;
-internal sealed class GameScan(Run run,Action<string> progress,CancellationToken cancel) {
+internal sealed class GameScan(Run run,Action<string> progress,CancellationToken cancel,Vision vision) {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Rectangle rect);
@@ -25,6 +25,7 @@ internal sealed class GameScan(Run run,Action<string> progress,CancellationToken
     internal static bool IsGame(string n)=>n.Equals("inZOI",StringComparison.OrdinalIgnoreCase)||n.Equals("inZOI-Win64-Shipping",StringComparison.OrdinalIgnoreCase);
     internal static bool Running()=>Process.GetProcesses().Any(p=>{try{return IsGame(p.ProcessName);}catch{return false;}finally{p.Dispose();}});
     static bool Down(int key)=>GetAsyncKeyState(key)<0;
+    bool direct;
     IntPtr game;
     Rectangle window,face;
     Rectangle Bounds(){
@@ -38,12 +39,13 @@ internal sealed class GameScan(Run run,Action<string> progress,CancellationToken
         if(game!=IntPtr.Zero&&(game!=GetForegroundWindow()||Bounds()!=window))throw new IOException("Окно игры изменилось или потеряло фокус.");
     }
     void Wait(int ms){for(int i=0;i<ms;i+=25){Check();Thread.Sleep(25);}Check();}
-    Point Mark(int key){
+    Point Mark(int key,bool allowDirect=false){
         var timeout=Stopwatch.StartNew();
-        while(!Down(key)){
+        while(!Down(key)&&!(allowDirect&&Down(0x77))){
             if(timeout.Elapsed.TotalMinutes>2)throw new IOException("Время ожидания истекло.");
             Wait(25);
         }
+        if(allowDirect&&Down(0x77)){direct=true;key=0x77;}
         if(game==IntPtr.Zero){
             game=GetForegroundWindow();GetWindowThreadProcessId(game,out var pid);
             using var p=Process.GetProcessById((int)pid);
@@ -68,7 +70,8 @@ internal sealed class GameScan(Run run,Action<string> progress,CancellationToken
     }
     void Move(int id,Point target){
         Check();
-        if(face.Contains(target)||WindowFromPoint(target)!=game||!SetCursorPos(target.X,target.Y))throw new IOException("Карточка перекрыта.");
+        if(face.Contains(target)||WindowFromPoint(target)!=game)throw new IOException("Карточка перекрыта или попала внутрь рамки лица.");
+        if(!SetCursorPos(target.X,target.Y))throw new IOException("Windows не разрешила переместить курсор.");
         Wait(175);
         var visible=Cards();
         if(!visible.TryGetValue(id,out var center)||Math.Abs(center.X-target.X)>5||Math.Abs(center.Y-target.Y)>5||
@@ -76,7 +79,21 @@ internal sealed class GameScan(Run run,Action<string> progress,CancellationToken
             throw new IOException("Карточка или курсор сместились. Прогресс сохранён.");
         Check();
     }
-    FaceMap.Sample Read(int id,Point target){
+    Rectangle DetectFace(){
+        int side=Math.Min(window.Width,window.Height);
+        foreach(var rect in new[]{new Rectangle(window.X+(window.Width-side)/2,window.Y,side,side),window}){
+            using var whole=Grab(rect);
+            var pts=vision.Detect(whole,cancel);
+            Check();
+            if(pts.Length!=936)continue;
+            var xs=pts.Where((v,i)=>i%2==0);var ys=pts.Where((v,i)=>i%2==1);
+            int w=(int)(xs.Max()-xs.Min()),h=(int)(ys.Max()-ys.Min());
+            if(w<100||h<120||w>h*1.35||w<h*.45)continue;
+            return Rectangle.Intersect(window,new Rectangle(rect.X+(int)xs.Min()-w/12,rect.Y+(int)ys.Min()-h/12,w+w/6,h+h/6));
+        }
+        throw new IOException("Не вижу лицо. Увеличьте ZOI. Повторите запуск с рамкой F6 → F7 → F8.");
+    }
+    (FaceMap.Sample Sample,double[] Features) Read(int id,Point target){
         Move(id,target);
         mouse_event(2,0,0,0,0);
         try{Wait(75);}finally{mouse_event(4,0,0,0,0);}
@@ -89,7 +106,14 @@ internal sealed class GameScan(Run run,Action<string> progress,CancellationToken
             Wait(180);
             var next=Frame();
             double noise=FaceMap.Delta(prior,next);
-            if(noise<2.5)return new(next,noise);
+            if(noise<2.5){
+                var crop=face;crop.Inflate(face.Width/5,face.Height/5);crop.Intersect(window);
+                using var image=Grab(crop);
+                var coords=vision.Detect(image,cancel);
+                Check();
+                if(coords.Length!=936)throw new IOException("Не видно лица после выбора. Проверьте ракурс, рамку и открытые меню.");
+                return (new FaceMap.Sample(next,noise),FaceFit.Normalize(coords));
+            }
             prior=next;
         }
         throw new IOException("Лицо движется. Остановите анимацию и повторите.");
@@ -106,21 +130,28 @@ internal sealed class GameScan(Run run,Action<string> progress,CancellationToken
     }
     void Scan(){
         var results=Load(run);
-        var pending=new Dictionary<int,FaceMap.Sample>();
-        var needed=run.Indices.Where(i=>!results.ContainsKey(i)).ToHashSet();
+        var pending=new Dictionary<int,(FaceMap.Sample Sample,double[] Features)>();
+        var needed=run.Indices.Where(i=>!results.ContainsKey(i)||!File.Exists(FaceFit.PathFor(run,i))).ToHashSet();
         if(needed.Count==0){progress("Серия уже обработана.");return;}
-        progress("В игре укажите верхний левый угол лица и нажмите F6.");
-        var start=Mark(0x75);
-        progress("Нижний правый угол лица — F7.");
-        var end=Mark(0x76);
-        face=Rectangle.FromLTRB(start.X,start.Y,end.X,end.Y);
-        if(face.Width<100||face.Height<120||face.Width>face.Height*1.35||face.Width<face.Height*.45)
-            throw new IOException("Слишком маленькая или неверная рамка лица.");
-        progress("Наведите на первую цветную карточку и нажмите F8. Esc — стоп.");
-        var first=Mark(0x77);
+        progress("Жду F8 на цветной карточке. Для ручной рамки — F6 слева вверху лица. Esc — стоп.");
+        var start=Mark(0x75,true);
+        var first=start;
+        if(!direct){
+            progress("Рамка · F7 в нижнем правом углу лица.");
+            var end=Mark(0x76);
+            face=Rectangle.FromLTRB(start.X,start.Y,end.X,end.Y);
+            if(face.Width<100||face.Height<120||face.Width>face.Height*1.35||face.Width<face.Height*.45)
+                throw new IOException("Слишком маленькая или неверная рамка лица.");
+            progress("Наведите на цветную карточку и нажмите F8. Esc — стоп.");
+            first=Mark(0x77);
+        }
         var cards=Cards();
         if(!cards.Values.Any(p=>Math.Abs(p.X-first.X)<40&&Math.Abs(p.Y-first.Y)<40))
             throw new IOException("Не вижу цветную метку под курсором. Откройте список созданных пресетов.");
+        if(direct){
+            progress("Метки найдены. Ищу лицо в окне игры…");
+            face=DetectFace();
+        }
         int idle=0,steps=0,unchanged=0;
         while(needed.Count>0){
             Check();
@@ -140,7 +171,10 @@ internal sealed class GameScan(Run run,Action<string> progress,CancellationToken
             pending[id]=Read(id,point);
             int i=id/2;
             if(!pending.ContainsKey(id^1))continue;
-            var result=FaceMap.Compare(i,pending[i*2],pending[i*2+1]);
+            var low=pending[i*2];var high=pending[i*2+1];
+            var result=FaceMap.Compare(i,low.Sample,high.Sample);
+            if(result.Status=="оценка")
+                CalibrationData.Write(FaceFit.PathFor(run,i),new FaceFit.Pair(i,low.Features,high.Features));
             pending.Remove(i*2);pending.Remove(i*2+1);
             if(result.Status=="оценка")unchanged=0;
             else if(++unchanged>=3)throw new IOException("Три пары без надёжной разницы. Проверьте, что щелчок по карточке меняет лицо.");
