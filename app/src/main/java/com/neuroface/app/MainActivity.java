@@ -59,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
     private volatile String targetIp = "192.168.0.36";
     private volatile int targetPort = 11111;
     private long lastTimestamp = 0;
+    private String activeQuality = "high";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -216,7 +217,16 @@ public class MainActivity extends AppCompatActivity {
             android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
             ipInput.setText(prefs.getString("ip", "192.168.0.36"));
             portInput.setText(String.valueOf(prefs.getInt("port", 11111)));
-            if (landmarker != null && previewView != null) bindCamera();
+            if (landmarker != null && previewView != null) {
+                String requestedQuality = prefs.getString("quality", "high");
+                if (!requestedQuality.equals(activeQuality)) {
+                    landmarker.close();
+                    landmarker = null;
+                    initializeLandmarker();
+                } else {
+                    bindCamera();
+                }
+            }
         }
     }
 
@@ -239,6 +249,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 BaseOptions baseOptions = BaseOptions.builder().setModelAssetPath(MODEL).build();
                 String quality = getSharedPreferences("settings", MODE_PRIVATE).getString("quality", "high");
+                activeQuality = quality;
                 float confidence = "low".equals(quality) ? 0.45f : ("balanced".equals(quality) ? 0.60f : 0.75f);
                 FaceLandmarker.FaceLandmarkerOptions options = FaceLandmarker.FaceLandmarkerOptions.builder()
                         .setBaseOptions(baseOptions)
