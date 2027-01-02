@@ -139,6 +139,16 @@ public final class I18n {
         add("Глубина носа относительно лица","Nose depth relative to face","鼻部相对面部深度","Nasentiefe relativ zum Gesicht","Profondeur du nez par rapport au visage","Profundidad de la nariz respecto a la cara","顔に対する鼻の奥行き","얼굴 대비 코 깊이");
         add("Глубина средней зоны лица","Midface depth","中面部深度","Tiefe der Gesichtsmitte","Profondeur du milieu du visage","Profundidad de la zona media","中顔面の奥行き","중안면 깊이");
         add("Относительная глубина подбородка","Relative chin depth","下巴相对深度","Relative Kinn-Tiefe","Profondeur relative du menton","Profundidad relativa de la barbilla","あご先の相対的な奥行き","턱끝 상대 깊이");
+
+        add("кадров","frames","帧","Bilder","images","fotogramas","フレーム","프레임");
+        add("фото: ","photos: ","照片：","Fotos: ","photos : ","fotos: ","写真：","사진: ");
+        add("Фото сохранено","Photo saved","照片已保存","Foto gespeichert","Photo enregistrée","Foto guardada","写真を保存しました","사진 저장됨");
+        add("Добавлено из галереи: ","Added from gallery: ","从图库添加：","Aus Galerie hinzugefügt: ","Ajoutées depuis la galerie : ","Añadidas desde la galería: ","ギャラリーから追加：","갤러리에서 추가: ");
+        add("Анализирую","Analyzing","正在分析","Analyse läuft","Analyse en cours","Analizando","分析中","분석 중");
+        add("Готово","Ready","完成","Fertig","Terminé","Listo","完了","완료");
+        add("Попробуй ещё раз","Try again","请重试","Erneut versuchen","Réessaie","Inténtalo de nuevo","もう一度お試しください","다시 시도하세요");
+        add("Анализ завершён","Analysis complete","分析完成","Analyse abgeschlossen","Analyse terminée","Análisis completado","分析完了","분석 완료");
+
         add("ОБЩАЯ ФОРМА И ПРОПОРЦИИ","OVERALL SHAPE AND PROPORTIONS","整体形状与比例","GESAMTFORM UND PROPORTIONEN","FORME GÉNÉRALE ET PROPORTIONS","FORMA GENERAL Y PROPORCIONES","全体の形状と比率","전체 형태 및 비율");
         add("ЛОБ И БРОВИ","FOREHEAD AND EYEBROWS","额头与眉毛","STIRN UND AUGENBRAUEN","FRONT ET SOURCILS","FRENTE Y CEJAS","額と眉","이마와 눈썹");
         add("ГЛАЗА И ВЗГЛЯД","EYES AND GAZE","眼睛与眼神","AUGEN UND BLICK","YEUX ET REGARD","OJOS Y MIRADA","目と視線","눈과 시선");
