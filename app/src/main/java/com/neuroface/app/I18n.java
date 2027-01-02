@@ -26,7 +26,7 @@ public final class I18n {
         String[] tr=TRANSLATIONS.get(ru);
         if(tr==null) return ru;
         int i=0; for(;i<CODES.length;i++) if(CODES[i].equals(lang)) break;
-        return i<tr.length && tr[i]!=null ? tr[i] : ru;
+        int translationIndex = i - 1;\n        return translationIndex >= 0 && translationIndex < tr.length && tr[translationIndex] != null ? tr[translationIndex] : ru;
     }
     public static void showPicker(Context c, TextView anchor, Runnable refresh) {
         PopupMenu menu=new PopupMenu(c,anchor);
@@ -72,7 +72,7 @@ public final class I18n {
         add("ТОЧНОСТЬ И ОГРАНИЧЕНИЯ","ACCURACY AND LIMITATIONS","准确性与限制","GENAUIGKEIT UND EINSCHRÄNKUNGEN","PRÉCISION ET LIMITES","PRECISIÓN Y LIMITACIONES","精度と制限","정확도 및 제한 사항");
 
 
-        add("ЯЗЫК / LANGUAGE","LANGUAGE / 语言","语言 / LANGUAGE","SPRACHE / LANGUAGE","LANGUE / LANGUAGE","IDIOMA / LANGUAGE","言語 / LANGUAGE","언어 / LANGUAGE");
+        add("ЯЗЫК / LANGUAGE","LANGUAGE","语言","SPRACHE","LANGUE","IDIOMA","言語","언어");
         add("Для Face Studio нужен доступ к камере","Face Studio needs camera access","Face Studio 需要相机权限","Face Studio benötigt Kamerazugriff","Face Studio nécessite l’accès à la caméra","Face Studio necesita acceso a la cámara","Face Studioにはカメラへのアクセスが必要です","Face Studio에 카메라 권한이 필요합니다");
         add("Не удалось открыть хранилище фотографий","Could not open photo storage","无法打开照片存储","Fotospeicher konnte nicht geöffnet werden","Impossible d’ouvrir le stockage des photos","No se pudo abrir el almacenamiento de fotos","写真ストレージを開けませんでした","사진 저장소를 열 수 없습니다");
         add("Ошибка анализа","Analysis error","分析错误","Analysefehler","Erreur d’analyse","Error de análisis","分析エラー","분석 오류");
