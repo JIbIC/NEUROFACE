@@ -443,9 +443,9 @@ public class FaceStudioActivity extends AppCompatActivity {
 
     private String buildReport(double[] avg,double[] sd,int accepted,int total,int failed) {
         StringBuilder sb = new StringBuilder();
-        sb.append("ПОЛНЫЙ ГЕОМЕТРИЧЕСКИЙ ПРОФИЛЬ ЛИЦА\n");
-        sb.append("Успешно распознано: ").append(accepted).append(" из ").append(total).append(" кадров\n");
-        sb.append("Измерено характеристик: ").append(NAMES.length).append("\n\n");
+        sb.append(I18n.t(this, "ПОЛНЫЙ ГЕОМЕТРИЧЕСКИЙ ПРОФИЛЬ ЛИЦА")).append("\n");
+        sb.append(I18n.t(this, "Успешно распознано: ")).append(accepted).append(I18n.t(this, " из ")).append(total).append(" ").append(I18n.t(this, "кадров")).append("\n");
+        sb.append(I18n.t(this, "Измерено характеристик: ")).append(NAMES.length).append("\n\n");
         for (int g=0;g<GROUPS.length;g++) {
             sb.append("◆ ").append(I18n.t(this, GROUPS[g])).append("\n");
             for (int i=GROUP_RANGES[g][0];i<GROUP_RANGES[g][1];i++) {
@@ -456,15 +456,15 @@ public class FaceStudioActivity extends AppCompatActivity {
             }
             sb.append("\n");
         }
-        sb.append("КАК ИСПОЛЬЗОВАТЬ В inZOI\n");
-        sb.append("1. Начни с формы головы и общей ширины/высоты.\n");
-        sb.append("2. Перейди к лбу, бровям и глазам.\n");
-        sb.append("3. Настрой нос, скулы, щёки и рот.\n");
-        sb.append("4. Заверши челюстью, подбородком и деталями.\n\n");
-        sb.append("ТОЧНОСТЬ И ОГРАНИЧЕНИЯ\n");
-        sb.append("Это геометрические отношения по 3D-ориентирам MediaPipe, а не значения игровых ползунков. Нельзя напрямую подставлять эти числа в inZOI: для этого требуется отдельная калибровка каждого ползунка на игровом персонаже. Профиль помогает воспроизводить пропорции, но не гарантирует точное совпадение.\n");
-        sb.append("Фотографии с разных ракурсов дают разный масштаб и перспективу. Если разброс велик, пересними кадры при одинаковом расстоянии и мягком освещении.\n");
-        if (failed > 0) sb.append("\nНе обработано кадров: ").append(failed);
+        sb.append(I18n.t(this, "КАК ИСПОЛЬЗОВАТЬ В inZOI")).append("\n");
+        sb.append(I18n.t(this, "1. Начни с формы головы и общей ширины/высоты.")).append("\n");
+        sb.append(I18n.t(this, "2. Перейди к лбу, бровям и глазам.")).append("\n");
+        sb.append(I18n.t(this, "3. Настрой нос, скулы, щёки и рот.")).append("\n");
+        sb.append(I18n.t(this, "4. Заверши челюстью, подбородком и деталями.")).append("\n\n");
+        sb.append(I18n.t(this, "ТОЧНОСТЬ И ОГРАНИЧЕНИЯ")).append("\n");
+        sb.append(I18n.t(this, "Это геометрические отношения по 3D-ориентирам MediaPipe, а не значения игровых ползунков. Нельзя напрямую подставлять эти числа в inZOI: для этого требуется отдельная калибровка каждого ползунка на игровом персонаже. Профиль помогает воспроизводить пропорции, но не гарантирует точное совпадение.")).append("\n");
+        sb.append(I18n.t(this, "Фотографии с разных ракурсов дают разный масштаб и перспективу. Если разброс велик, пересними кадры при одинаковом расстоянии и мягком освещении.")).append("\n");
+        if (failed > 0) sb.append("\n").append(I18n.t(this, "Не обработано кадров: ")).append(failed);
         return sb.toString();
     }
 
