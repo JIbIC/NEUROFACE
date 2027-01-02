@@ -40,6 +40,32 @@ jobs:
             -o app/src/main/assets/face_landmarker.task
           test -s app/src/main/assets/face_landmarker.task
 
+      - name: Clean legacy 1.3.0 release notes
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method PATCH repos/JIbIC/NEUROFACE/releases/506792947 \
+            -f body='## inZOI Face Studio 1.3.0
+
+          Предыдущий стабильный выпуск приложения NEUROFACE.
+
+          ### Возможности
+          - Анализ лица по фотографиям: до 6 снимков с разных ракурсов.
+          - Измерение пропорций лица по ключевым точкам MediaPipe.
+          - Отчёт по зонам лица: глаза, брови, нос, скулы, губы, челюсть и профиль.
+          - Захват лица с камеры в реальном времени.
+          - Выбор языка интерфейса.
+
+          ### Установка
+          1. Скачайте APK ниже.
+          2. Откройте файл на Android и подтвердите установку.
+          3. Если Android запросит разрешение, разрешите установку из этого источника.
+
+          **Важно:** приложение помогает анализировать геометрию лица, но пока не переводит измерения в точные значения ползунков редактора inZOI. Совместимость с официальным протоколом Live Link не гарантируется.
+
+          Неофициальный фанатский инструмент. Не связан с KRAFTON или inZOI.'
+      
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
@@ -56,6 +82,24 @@ jobs:
         with:
           tag_name: ${{ github.ref == 'refs/heads/main' && '1.4.0' || github.ref_name }}
           name: NEUROFACE ${{ github.ref == 'refs/heads/main' && 'v1.4.0' || github.ref_name }}
-          generate_release_notes: true
+          generate_release_notes: false
+          body: |
+            ## inZOI Face Studio 1.4.0
+
+            Android-инструмент для анализа геометрии лица и facial capture.
+
+            ### Что внутри
+            - Анализ до 6 фотографий лица с разных ракурсов.
+            - 40 геометрических показателей лица, сгруппированных по 8 зонам.
+            - Оценка асимметрии и пропорций.
+            - Захват лица с камеры в реальном времени.
+            - 8 языков интерфейса: русский, английский, китайский, немецкий, французский, испанский, японский и корейский.
+
+            ### Установка
+            Скачайте **app-debug.apk** из раздела Assets ниже и установите на Android.
+
+            **Ограничения:** анализ выдаёт геометрические измерения, а не готовые значения ползунков редактора inZOI. Совместимость с официальным протоколом Live Link пока не подтверждена.
+
+            Неофициальный инструмент сообщества. Не связан с KRAFTON или inZOI.
           files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
