@@ -22,7 +22,7 @@ internal sealed class Vision : IDisposable {
         var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Receiver.Root,"VisionRuntime"));
         controller=await environment.CreateCoreWebView2ControllerAsync(new WindowInteropHelper(parent).Handle);
         controller.Bounds=new Rectangle(0,0,1,1);
-        controller.IsVisible=false;
+        controller.IsVisible=true;
         var web=controller.CoreWebView2;
         web.Settings.AreDevToolsEnabled=false;
         web.Settings.AreDefaultContextMenusEnabled=false;
@@ -42,17 +42,21 @@ internal sealed class Vision : IDisposable {
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(45),cancel);
     }
     internal double[] Detect(Bitmap frame,CancellationToken cancel){
-        using var temp=new MemoryStream();
-        double scale=Math.Min(1,900.0/Math.Max(frame.Width,frame.Height));
+        double scale=Math.Min(1,768.0/Math.Max(frame.Width,frame.Height));
         using var small=new Bitmap(frame,(int)(frame.Width*scale),(int)(frame.Height*scale));
-        small.Save(temp,ImageFormat.Png);
-        string payload=Convert.ToBase64String(temp.ToArray());
-        var task=dispatcher.Invoke(()=>{
-            var request=Next();
-            controller!.CoreWebView2.PostWebMessageAsString(payload);
-            return request.Task;
-        });
-        var coords=task.WaitAsync(TimeSpan.FromSeconds(10),cancel).GetAwaiter().GetResult();
+        var pixels=Marker.Pixels(small);
+        for(int i=0;i<pixels.Length;i+=4){
+            (pixels[i],pixels[i+2])=(pixels[i+2],pixels[i]);
+            pixels[i+3]=255;
+        }
+        var call="window.measureFrame("+small.Width+","+small.Height+",'"+Convert.ToBase64String(pixels)+"')";
+        var task=dispatcher.Invoke(()=>controller!.CoreWebView2.ExecuteScriptAsync(call));
+        var response=task.WaitAsync(TimeSpan.FromSeconds(25),cancel).GetAwaiter().GetResult();
+        using var doc=JsonDocument.Parse(response);
+        var obj=doc.RootElement;
+        if(obj.ValueKind!=JsonValueKind.Object)throw new IOException("Модель лица не вернула результат.");
+        if(obj.TryGetProperty("error",out var error))throw new IOException("Измерение: "+error.GetString());
+        var coords=obj.GetProperty("xy").Deserialize<double[]>()!;
         for(int i=0;i<coords.Length;i++)coords[i]/=scale;
         return coords;
     }
