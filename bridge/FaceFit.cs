@@ -15,7 +15,7 @@ internal static class FaceFit {
         70,63,105,66,107,336,296,334,293,300,33,133,159,145,263,362,386,374,168,6,1,2,98,327,49,279,61,291,0,17,37,267,84,314,50,280,123,352,9,199};
     internal static double[] Normalize(double[] xy){
         if(xy.Length!=936||xy.Any(x=>!double.IsFinite(x)))throw new InvalidDataException("Нет полного набора точек лица.");
-        double X(int i)=>xy[2*i],Y(int i)=>xy[2*i+1];
+        double X(int i)=>xy[2*i];double Y(int i)=>xy[2*i+1];
         double dx=X(263)-X(33),dy=Y(263)-Y(33);
         double width=Math.Sqrt(dx*dx+dy*dy);
         double cx=(X(263)+X(33))/2,cy=(Y(263)+Y(33))/2;
