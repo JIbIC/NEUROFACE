@@ -47,6 +47,7 @@ public partial class MainWindow:Window {
             Instructions.Text="Профиль сохранён. Нажмите «Посмотреть отчёт» и используйте измерения при ручной настройке лица в inZOI.";
             tray.ShowBalloonTip(4000,"Профиль получен","Откройте Bridge → Посмотреть отчёт",Forms.ToolTipIcon.Info);
         }});
+        server.Diagnostic+=message=>Dispatcher.InvokeAsync(()=>Instructions.Text=message);
         server.Start();
         tray.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         tray.Text="inZOI Face Studio Bridge";
@@ -65,11 +66,33 @@ public partial class MainWindow:Window {
     }
     void Reveal(){Show();WindowState=WindowState.Normal;Activate();Refresh();}
     void Quit(){if(!calibrating){quitting=true;Close();}}
+    string? preferredIp;
+    Window? enlarged;
+    void ChooseIpClick(object sender,RoutedEventArgs e){
+        var menu=new System.Windows.Controls.ContextMenu();
+        foreach(string ip in Receiver.Addresses()){
+            var item=new System.Windows.Controls.MenuItem{Header=ip};
+            item.Click+=(_,_)=>{preferredIp=ip;Refresh();};
+            menu.Items.Add(item);
+        }
+        if(menu.Items.Count>0){menu.PlacementTarget=ChooseIp;menu.IsOpen=true;}else Refresh();
+    }
+    void ZoomQr(object sender,System.Windows.Input.MouseButtonEventArgs e){
+        if(Qr.Source==null||server.Paired)return;
+        enlarged=new Window{Owner=this,Title="Bridge · "+Address.Text,Background=Brushes.White,
+            Width=530,Height=560,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            Content=new System.Windows.Controls.Image{Source=Qr.Source,Margin=new Thickness(10)}};
+        enlarged.ShowDialog();enlarged=null;
+    }
     void Refresh(){
+        enlarged?.Close();
+        var ips=Receiver.Addresses();
+        if(preferredIp==null||!ips.Contains(preferredIp))preferredIp=ips.FirstOrDefault();
+        ChooseIp.Visibility=ips.Length>1&&!server.Paired?Visibility.Visible:Visibility.Collapsed;
         bool linked=server.Paired;
         State.Text=linked?"●  Телефон привязан":"●  Ожидание телефона";
         State.Foreground=new SolidColorBrush(linked?Color.FromRgb(117,235,194):Color.FromRgb(221,199,255));
-        Address.Text=Receiver.Address()+"  ·  "+Receiver.Port;
+        Address.Text=preferredIp==null?"Нет локального IPv4":preferredIp+"  ·  "+Receiver.Port;
         Instructions.Text=linked?"На телефоне нажмите «Отправить на ПК» под результатами анализа.":"На телефоне откройте «Создание своего ZOI» → «Подключить ПК через Bridge» и отсканируйте код. Оба устройства должны быть в одной сети.";
         PairButton.Content=linked?"Отвязать телефон":"Обновить QR-код";
         Linked.Visibility=linked?Visibility.Visible:Visibility.Collapsed;
@@ -77,7 +100,7 @@ public partial class MainWindow:Window {
         Qr.Source=null;
         if(!linked){
             using var generator=new QRCodeGenerator();
-            using var data=generator.CreateQrCode(server.Code(),QRCodeGenerator.ECCLevel.M);
+            using var data=generator.CreateQrCode(server.Code(preferredIp),QRCodeGenerator.ECCLevel.M);
             using var qr=new PngByteQRCode(data);
             using var bytes=new MemoryStream(qr.GetGraphic(6));
             var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;

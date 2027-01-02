@@ -49,12 +49,19 @@ internal sealed class Receiver : IDisposable {
     internal void Forget(){
         lock(gate){File.Delete(Path.Combine(folder,"phone.bin"));token=NewToken();Paired=false;}
     }
-    internal static string Address()=>NetworkInterface.GetAllNetworkInterfaces()
+    internal static bool Local(IPAddress ip){
+        if(ip.AddressFamily!=AddressFamily.InterNetwork)return false;
+        var a=ip.GetAddressBytes();
+        return a[0]==10||(a[0]==192&&a[1]==168)||(a[0]==172&&a[1]>=16&&a[1]<=31);
+    }
+    internal static string[] Addresses()=>NetworkInterface.GetAllNetworkInterfaces()
         .Where(x=>x.OperationalStatus==OperationalStatus.Up && (x.NetworkInterfaceType==NetworkInterfaceType.Ethernet||x.NetworkInterfaceType==NetworkInterfaceType.Wireless80211))
-        .OrderByDescending(x=>x.GetIPProperties().GatewayAddresses.Count>0)
+        .OrderByDescending(x=>x.GetIPProperties().GatewayAddresses.Any(g=>Local(g.Address)))
+        .ThenBy(x=>x.Description.Contains("Virtual",StringComparison.OrdinalIgnoreCase))
         .SelectMany(x=>x.GetIPProperties().UnicastAddresses).Select(x=>x.Address)
-        .FirstOrDefault(a=>a.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a))?.ToString()??"0.0.0.0";
-    internal string Code()=>string.Join("|","ZOI2",Address(),Fingerprint,token);
+        .Where(Local).Select(a=>a.ToString()).Distinct().ToArray();
+    internal string Code(string? address=null)=>string.Join("|","ZOI2",address??Addresses().FirstOrDefault()??"0.0.0.0",Fingerprint,token);
+    internal event Action<string>? Diagnostic;
     internal void Start(){
         listener.Start(8);
         _=Accept();
@@ -76,7 +83,10 @@ internal sealed class Receiver : IDisposable {
             try{
                 var client=await listener.AcceptTcpClientAsync(stop.Token);
                 if(!slots.Wait(0)){client.Dispose();continue;}
-                _=Task.Run(async()=>{try{await Handle(client);}catch(Exception){}finally{client.Dispose();slots.Release();}});
+                _=Task.Run(async()=>{try{await Handle(client);}
+                    catch(System.Security.Authentication.AuthenticationException){Diagnostic?.Invoke("Ошибка TLS. Сверьте дату и время и отсканируйте новый QR.");}
+                    catch(IOException){Diagnostic?.Invoke("Соединение прервано. Проверьте сеть и доступ к папке Bridge.");}
+                    catch(Exception){}finally{client.Dispose();slots.Release();}});
             }catch(Exception) when(stop.IsCancellationRequested){return;}
             catch(SocketException){await Task.Delay(500);}
         }
@@ -96,7 +106,10 @@ internal sealed class Receiver : IDisposable {
         string? op=obj.GetProperty("op").GetString();
         string result="";
         lock(gate){
-            if(key==null||!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(token),Encoding.ASCII.GetBytes(key)))return;
+            if(key==null||!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(token),Encoding.ASCII.GetBytes(key))){
+                Diagnostic?.Invoke("Код устарел. Отсканируйте текущий QR на экране ПК.");
+                tls.WriteByte(2);return;
+            }
             if(op=="pair"){
                 File.WriteAllBytes(Path.Combine(folder,"phone.bin"),Protect(Convert.FromHexString(token)));
                 Paired=true;

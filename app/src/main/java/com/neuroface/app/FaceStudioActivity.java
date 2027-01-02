@@ -88,31 +88,64 @@ public class FaceStudioActivity extends AppCompatActivity {
               label("На ПК будут отправлены 40 измерений и отчёт без фотографий.","Send 40 measurements and a report without photos."))
             .setNegativeButton(label("Отмена","Cancel"),null)
             .setNeutralButton(label("Забыть ПК","Forget PC"),(d,i)->{prefs.edit().clear().apply();sent=false;failedTransfer=false;refreshBridge();});
-        if(bridgeValues!=null)dialog.setPositiveButton(label("Отправить на ПК","Send to PC"),(d,i)->primaryBridge());
+        if(bridgeValues==null)dialog.setPositiveButton(label("Проверить связь","Check connection"),(d,i)->transfer(code,null));
+        else dialog.setPositiveButton(label("Отправить на ПК","Send to PC"),(d,i)->primaryBridge());
         dialog.show();
+    }
+    private String failureText(Exception error){
+        if(error instanceof BridgeClient.Rejected)return label("Код устарел. На ПК открой текущий QR-код и отсканируй его заново.","Expired code. Scan the current QR on your PC.");
+        if(error instanceof BridgeClient.Unconfirmed)return label("ПК не подтвердил запрос. Проверь галочку или последний профиль в Bridge перед повтором.","No acknowledgement. Check the pairing or latest profile before retrying.");
+        if(error instanceof javax.net.ssl.SSLException)return label("Не удалось проверить сертификат Bridge. Сверь дату и время на обоих устройствах и отсканируй новый код.","TLS check failed. Check both clocks and scan a new code.");
+        if(error instanceof java.net.UnknownHostException)return label("В QR нет домашнего IP. Выбери адрес Wi-Fi или Ethernet в Bridge.","Choose a private Wi-Fi or Ethernet address in Bridge.");
+        if(error instanceof java.net.ConnectException)return label("ПК отклонил соединение. Запусти Bridge и проверь адрес и порт TCP 38471.","Connection refused. Start Bridge and check TCP port 38471.");
+        if(error instanceof SecurityException)return label("Android запретил доступ к сети. Проверь разрешения приложения.","Network access denied. Check Android permissions.");
+        if(error instanceof java.net.SocketTimeoutException||error instanceof java.net.SocketException)
+            return label("Нет ответа от ПК. Проверь общую домашнюю сеть и разрешение для Bridge в брандмауэре Windows (частная сеть, TCP 38471).","No response. Check your home network and private Windows firewall access for Bridge on TCP 38471.");
+        return label("Ошибка подключения","Connection failed")+" · "+error.getClass().getSimpleName();
+    }
+    private void retryBridge(String code,double[] values,String reason){
+        String address=code.split("\\|",-1)[1];
+        var input=new android.widget.EditText(this);
+        input.setSingleLine(true);input.setText(address);
+        input.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        input.setSelectAllOnFocus(true);
+        var dialog=new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Bridge · TCP 38471")
+            .setMessage(reason+"\n\n"+label("IP компьютера в домашней сети","PC address on your home network"))
+            .setView(input).setNegativeButton(android.R.string.cancel,null)
+            .setNeutralButton(label("Новый QR","Scan again"),(d,i)->scanBridge())
+            .setPositiveButton(label("Повторить","Retry"),null).create();
+        dialog.show();
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+            String[] parts=code.split("\\|",-1);
+            try{parts[1]=BridgeAddress.local(input.getText().toString()).getHostAddress();}
+            catch(java.net.UnknownHostException ex){input.setError(label("Нужен локальный IPv4","Use a private IPv4 address"));return;}
+            dialog.dismiss();
+            transfer(String.join("|",parts),values);
+        });
     }
     private void transfer(String code,double[] values){
         String message=fullReport;
+        String fallback=getSharedPreferences("settings",MODE_PRIVATE).getString("ip","");
         transferring=true;failedTransfer=false;refreshBridge();
         new Thread(()->{
-            boolean ok=false;
+            Exception failure=null;
             try{
-                String saved=BridgeClient.transfer(code,values,message);
-                ok=getSharedPreferences("bridge",MODE_PRIVATE).edit().putString("pc",saved).commit();
-            }catch(Exception ignored){}
-            boolean success=ok;
+                String saved=BridgeClient.transfer(code,values,message,fallback);
+                if(!getSharedPreferences("bridge",MODE_PRIVATE).edit().putString("pc",saved).commit())
+                    throw new java.io.IOException();
+            }catch(Exception e){failure=e;}
+            Exception error=failure;
             runOnUiThread(()->{
                 if(isDestroyed()||isFinishing())return;
                 transferring=false;
                 if(values==bridgeValues||values==null){
-                    failedTransfer=!success;
-                    sent=success&&values!=null;
+                    failedTransfer=error!=null;
+                    sent=error==null&&values!=null;
                 }
                 refreshBridge();
-                String result=success?(values==null?label("ПК привязан","PC paired"):label("Профиль сохранён на ПК","Profile saved on PC")):
-                   label("Проверь QR-код, общую сеть и доступ Bridge через брандмауэр Windows.","Check the QR code, local network and Windows firewall.");
+                if(error!=null){retryBridge(code,values,failureText(error));return;}
+                String result=values==null?label("ПК привязан","PC paired"):label("Профиль сохранён на ПК","Profile saved on PC");
                 android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
-
             });
         }).start();
     }

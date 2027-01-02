@@ -1,7 +1,7 @@
 [Setup]
 AppId=JIbIC.FaceStudioBridge
 AppName=inZOI Face Studio Bridge
-AppVersion=2.1.0
+AppVersion=2.1.1
 DefaultDirName={localappdata}\Programs\FaceStudioBridge
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes

@@ -26,8 +26,10 @@ internal static class Smoke {
                     throw new Exception("Incorrect sample archive");
             }
             using var server=new Receiver(folder);
+            if(!Receiver.Local(System.Net.IPAddress.Parse("192.168.0.36"))||Receiver.Local(System.Net.IPAddress.Parse("169.254.1.1"))
+                ||Receiver.Local(System.Net.IPAddress.Parse("172.32.0.1"))||Receiver.Local(System.Net.IPAddress.Any))throw new Exception("Address selection");
             server.Start();
-            string token=server.Code().Split('|')[3];
+            string token=server.Code("192.168.0.36").Split('|')[3];
             async Task<bool> Send(string key,string op,int count=40){
                 using var c=new TcpClient("127.0.0.1",Receiver.Port);
                 using var tls=new SslStream(c.GetStream(),false,(_,cert,_,_)=>cert?.GetCertHashString(HashAlgorithmName.SHA256)==server.Fingerprint);
@@ -36,7 +38,11 @@ internal static class Smoke {
                 byte[] h=new byte[4];System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(h,b.Length);
                 await tls.WriteAsync(h);await tls.WriteAsync(b);
                 var ack=new byte[1];
-                try{return await tls.ReadAsync(ack)==1&&ack[0]==1;}catch(IOException){return false;}
+                try{
+                    int n=await tls.ReadAsync(ack);
+                    if(key=="bad"&&(n!=1||ack[0]!=2))throw new Exception("Missing expired QR status");
+                    return n==1&&ack[0]==1;
+                }catch(IOException) when(key!="bad"){return false;}
             }
             if(await Send("bad","pair")||!await Send(token,"pair")||await Send(token,"profile",39)||!await Send(token,"profile"))throw new Exception("Protocol");
             var files=Directory.GetFiles(server.Profiles);
