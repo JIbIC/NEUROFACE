@@ -48,3 +48,37 @@ test("undo preserves newer manual edits",async()=>{
     await assert.rejects(api.undo());
     assert.equal(state.NoseWidth,.9);
 });
+test("F8 panel applies and reverts a profile via the SDK",async()=>{
+    const vm=require("node:vm"), fs=require("node:fs");
+    const dir=__dirname+"/../bridge/Connector/ui/FaceStudio/";
+    const trigger=JSON.parse(fs.readFileSync(dir+"uimod_manifest.json")).triggers[0];
+    assert.equal(trigger.key,"F8");
+    assert.ok(trigger.id);
+    const elements={};
+    for(const [,id] of fs.readFileSync(dir+"index.html","utf8").matchAll(/id="(\w+)"/g))
+        elements[id]={style:{}};
+    let open,value=.3;
+    const context=vm.createContext({
+        document:{getElementById:id=>elements[id]},
+        window:{studioProfile:{values,time:"11:22"}},
+        inzoi:{
+            trigger:{onActivated:f=>{open=f;}},
+            data:{query:async()=>({entity_id:18})},
+            cli:{execute:async(_,args)=>{
+                if(args.action==="list")return ["NoseWidth"];
+                if(args.action==="set")value=args.value;
+                return value;
+            }}
+        }
+    });
+    for(const file of ["fit.js","app.js"])vm.runInContext(fs.readFileSync(dir+file,"utf8"),context);
+    open(trigger);
+    assert.equal(elements.panel.style.display,"block");
+    assert.match(elements.info.textContent,/11:22/);
+    await elements.apply.onclick();
+    assert.equal(value,-.083);
+    assert.equal(elements.undo.disabled,false);
+    await elements.undo.onclick();
+    assert.equal(value,.3);
+    assert.equal(elements.undo.disabled,true);
+});
