@@ -18,8 +18,8 @@ import javax.net.ssl.HttpsURLConnection;
 import java.util.concurrent.*;
 
 final class GithubUpdates {
-    private static final String REPO="JIbIC/NEUROFACE";
-    private static final String RELEASES="https://github.com/"+REPO+"/releases";
+    private static final String REPO="JIbIC/inZOI-Face-Studio";
+    private static final String OLD_REPO="JIbIC/NEUROFACE";
     private static final Object FILE_LOCK=new Object();
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final AppCompatActivity activity;
@@ -63,8 +63,12 @@ final class GithubUpdates {
         return c;
     }
     private JSONObject latest()throws Exception{
-        HttpsURLConnection c=connect("https://api.github.com/repos/"+REPO+"/releases/latest");
+        try{return requestLatest(REPO);}catch(FileNotFoundException missing){return requestLatest(OLD_REPO);}
+    }
+    private JSONObject requestLatest(String repo)throws Exception{
+        HttpsURLConnection c=connect("https://api.github.com/repos/"+repo+"/releases/latest");
         try{
+            if(c.getResponseCode()==404)throw new FileNotFoundException();
             if(c.getResponseCode()!=200)throw new IOException();
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buffer=new byte[8192];
@@ -96,16 +100,16 @@ final class GithubUpdates {
             for(int i=0;i<list.length();i++){
                 JSONObject a=list.getJSONObject(i);
                 if(!name.equals(a.getString("name"))||!"uploaded".equals(a.optString("state")))continue;
-                Asset asset=new Asset();asset.tag=tag;asset.url=RELEASES+"/download/"+tag+"/"+name;
+                Asset asset=new Asset();asset.tag=tag;asset.url=a.getString("browser_download_url");
                 asset.size=a.getLong("size");asset.digest=a.getString("digest");
-                if(asset.url.equals(a.getString("browser_download_url"))&&asset.size>0&&asset.size<=UpdateFile.LIMIT
+                if(ReleaseVersion.trusted(asset.url,tag,name)&&asset.size>0&&asset.size<=UpdateFile.LIMIT
                     &&asset.digest.matches("sha256:[a-f0-9]{64}"))return asset;
             }
         }
         throw new IOException();
     }
     private void browser(){
-        try{activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(RELEASES)));}
+        try{activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/"+OLD_REPO+"/releases")));}
         catch(ActivityNotFoundException e){Toast.makeText(activity,t("Нет браузера"),Toast.LENGTH_LONG).show();}
     }
     private AlertDialog.Builder dialog(){

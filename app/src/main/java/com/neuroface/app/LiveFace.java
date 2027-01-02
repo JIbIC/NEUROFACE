@@ -30,7 +30,7 @@ final class LiveFace {
         for(float v:m)if(!Float.isFinite(v))return;
         channels[52]=-(float)Math.atan2(m[8],m[10]);
         channels[53]=(float)Math.atan2(m[9],Math.hypot(m[8],m[10]));
-        channels[54]=(float)Math.atan2(m[1],m[5]);
+        channels[54]=-(float)Math.atan2(m[1],m[5]);
     }
     byte[] encode(String id,long timeMs){
         // Approximate rotations from the two eyes' directional weights. No torsion estimate.

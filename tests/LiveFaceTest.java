@@ -17,7 +17,7 @@ public class LiveFaceTest {
             FaceSender sender=new FaceSender(local.getHostAddress(),receiver.getLocalPort())){
             receiver.setSoTimeout(2000);
             int port=0;
-            for(int i=0;i<7;i++){
+            for(int i=0;i<9;i++){
                 LiveFace f=new LiveFace();
                 float[] expected=new float[61];
                 if(i==1){
@@ -33,10 +33,15 @@ public class LiveFaceTest {
                     f.pose(new float[]{1,0,0,0, 0,cos,sin,0, 0,-sin,cos,0, 0,0,0,1});
                     expected[53]=i==3?-(float)Math.PI/6:(float)Math.PI/6;
                 }
-                if(i>=5){
+                if(i>=5&&i<7){
                     float sin=i==5?.5f:-.5f,cos=(float)Math.sqrt(.75);
                     f.pose(new float[]{cos,0,-sin,0, 0,1,0,0, sin,0,cos,0, 0,0,0,1});
                     expected[52]=i==5?-(float)Math.PI/6:(float)Math.PI/6;
+                }
+                if(i>=7){
+                    float sin=i==7?.5f:-.5f,cos=(float)Math.sqrt(.75);
+                    f.pose(new float[]{cos,sin,0,0, -sin,cos,0,0, 0,0,1,0, 0,0,0,1});
+                    expected[54]=i==7?-(float)Math.PI/6:(float)Math.PI/6;
                 }
                 sender.send(f.encode(id,1000+i*25));
                 DatagramPacket packet=new DatagramPacket(new byte[512],512);
@@ -53,6 +58,6 @@ public class LiveFaceTest {
             sender.close();
             try{sender.send(new byte[1]);throw new AssertionError();}catch(SocketException expected){}
         }
-        System.out.println("UDP loopback OK: 7 x 316 bytes, v6, 61 channels, pose, gaze, neutral reset and stop");
+        System.out.println("UDP loopback OK: 9 x 316 bytes, v6, 61 channels, pose, gaze, neutral reset and stop");
     }
 }

@@ -1,6 +1,11 @@
 package com.neuroface.app;
 public class ReleaseVersionTest {
     public static void main(String[] args)throws Exception{
+        for(String repo:new String[]{"NEUROFACE","inZOI-Face-Studio","untrusted"}){
+            String url="https://github.com/JIbIC/"+repo+"/releases/download/1.9.2/app-release.apk";
+            if(ReleaseVersion.trusted(url,"1.9.2","app-release.apk")==repo.equals("untrusted"))throw new AssertionError();
+            if(ReleaseVersion.trusted(url,"1.9.3","app-release.apk"))throw new AssertionError();
+        }
         String digest="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         for(String text:new String[]{"abc","ab","abcd","abd"}){
             java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();

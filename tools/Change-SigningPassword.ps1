@@ -1,6 +1,10 @@
 # Rewrap the existing key without generating a new identity. Run locally in PowerShell.
 $ErrorActionPreference = 'Stop'
-$repo = 'JIbIC/NEUROFACE'
+$repo = 'JIbIC/inZOI-Face-Studio'
+$identity = gh repo view $repo --json nameWithOwner --jq '.nameWithOwner' 2>$null
+if ($LASTEXITCODE -ne 0) { $repo = 'JIbIC/NEUROFACE' }
+$repositoryId = gh api "repos/$repo" --jq '.id'
+if ($LASTEXITCODE -ne 0 -or $repositoryId -ne '1520794479') { throw 'Unexpected repository. Check GitHub access.' }
 $null = Get-Command gh,keytool
 $permission = gh repo view $repo --json viewerPermission --jq '.viewerPermission'
 if ($LASTEXITCODE -ne 0 -or $permission -ne 'ADMIN') { throw 'Sign in as the repository owner.' }

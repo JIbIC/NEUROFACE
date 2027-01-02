@@ -1,4 +1,4 @@
-name: Build NEUROFACE APK
+name: Build inZOI Face Studio APK
 
 on:
   push:
@@ -125,18 +125,18 @@ jobs:
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && '1.9.1' || github.ref_name }}
-          name: NEUROFACE ${{ github.ref == 'refs/heads/main' && 'v1.9.1' || github.ref_name }}
+          tag_name: ${{ github.ref == 'refs/heads/main' && '1.9.2' || github.ref_name }}
+          name: inZOI Face Studio ${{ github.ref == 'refs/heads/main' && 'v1.9.2' || github.ref_name }}
           generate_release_notes: false
           body: |
-            ## inZOI Face Studio 1.9.1
+            ## inZOI Face Studio 1.9.2
 
             Android-инструмент для анализа геометрии лица и facial capture.
 
-            ### Новое в версии 1.9.1
-            - Первая сборка с постоянной подписью. Сохраните настройки перед переходом с отладочной версии 1.9.0.
-            - Следующие релизы с этим сертификатом можно устанавливать поверх 1.9.1.
-            - При отсутствии ключа публикация автоматически останавливается.
+            ### Новое в версии 1.9.2
+            - Исправлено направление наклона головы к левому и правому плечу (HeadRoll). Повороты и кивки сохранены.
+            - Проверка обновлений поддерживает адреса NEUROFACE и inZOI-Face-Studio.
+            - Имя источника Live Link осталось NEUROFACE.
 
             ### Что внутри
             - Анализ до 6 фотографий лица с разных ракурсов.
