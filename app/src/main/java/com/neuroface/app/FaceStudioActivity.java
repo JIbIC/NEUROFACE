@@ -51,15 +51,75 @@ import java.util.concurrent.Executors;
 public class FaceStudioActivity extends AppCompatActivity {
     private static final int CAMERA_PERMISSION = 511;
     private static final int GALLERY_REQUEST = 512;
+    private static final int MAX_PHOTOS = 6;
     private PreviewView previewView;
     private TextView status;
     private TextView report;
     private Button captureButton;
     private Button analyzeButton;
+    private Button galleryButton;
     private ImageCapture imageCapture;
     private ExecutorService cameraExecutor;
     private final ArrayList<File> capturedPhotos = new ArrayList<>();
     private volatile boolean analyzing = false;
+
+    private static final String[] GROUPS = {
+        "ОБЩАЯ ФОРМА И ПРОПОРЦИИ",
+        "ЛОБ И БРОВИ",
+        "ГЛАЗА И ВЗГЛЯД",
+        "НОС",
+        "СКУЛЫ И ЩЁКИ",
+        "РОТ И ГУБЫ",
+        "ЧЕЛЮСТЬ И ПОДБОРОДОК",
+        "ГЛУБИНА И ПРОФИЛЬ"
+    };
+
+    private static final String[] NAMES = {
+        "Ширина лица / высота лица",
+        "Ширина верхней части / ширина лица",
+        "Ширина нижней части / ширина лица",
+        "Высота средней зоны / высота лица",
+        "Высота лба / высота лица",
+        "Расстояние между бровями / ширина лица",
+        "Длина левой брови / ширина лица",
+        "Длина правой брови / ширина лица",
+        "Ширина левого глаза / ширина лица",
+        "Ширина правого глаза / ширина лица",
+        "Высота левого глаза / ширина лица",
+        "Высота правого глаза / ширина лица",
+        "Межглазное расстояние / ширина лица",
+        "Размер левого зрачка / ширина лица",
+        "Размер правого зрачка / ширина лица",
+        "Ширина переносицы / ширина лица",
+        "Ширина носа / ширина лица",
+        "Длина носа / высота лица",
+        "Выступ кончика носа (Z)",
+        "Ширина левой скулы / ширина лица",
+        "Ширина правой скулы / ширина лица",
+        "Высота левой щеки / высота лица",
+        "Высота правой щеки / высота лица",
+        "Ширина рта / ширина лица",
+        "Высота ротовой щели / ширина лица",
+        "Ширина верхней губы / ширина лица",
+        "Ширина нижней губы / ширина лица",
+        "Ширина челюсти / ширина лица",
+        "Ширина подбородка / ширина лица",
+        "Высота подбородка / высота лица",
+        "Выступ подбородка (Z)",
+        "Асимметрия глаз",
+        "Асимметрия бровей",
+        "Асимметрия скул",
+        "Наклон линии глаз",
+        "Наклон линии рта",
+        "Наклон контура челюсти",
+        "Глубина носа относительно лица",
+        "Глубина средней зоны лица",
+        "Относительная глубина подбородка"
+    };
+
+    private static final int[][] GROUP_RANGES = {
+        {0,4},{4,8},{8,15},{15,19},{19,23},{23,27},{27,37},{37,40}
+    };
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -95,14 +155,14 @@ public class FaceStudioActivity extends AppCompatActivity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("АНАЛИЗ ФОТО ДЛЯ НАСТРОЙКИ ПЕРСОНАЖА В inZOI");
+        subtitle.setText("ПОЛНЫЙ АНАЛИЗ ПРОПОРЦИЙ ЛИЦА ДЛЯ inZOI");
         subtitle.setTextColor(android.graphics.Color.rgb(130,155,180));
         subtitle.setTextSize(10);
         subtitle.setPadding(0,dp(3),0,dp(8));
         root.addView(subtitle);
 
         TextView guide = new TextView(this);
-        guide.setText("Сделай 3–6 кадров анфас. Держи голову прямо, смотри в объектив, используй ровное освещение. Без очков, фильтров и сильных теней.");
+        guide.setText("Сделай 3–6 фото: анфас, поворот влево и вправо, оба профиля и ещё один удобный ракурс. Нейтральное выражение, ровный свет, без фильтров. Не меняй расстояние до камеры слишком сильно.");
         guide.setTextColor(android.graphics.Color.rgb(170,190,210));
         guide.setTextSize(12);
         guide.setPadding(0,dp(3),0,dp(7));
@@ -111,22 +171,22 @@ public class FaceStudioActivity extends AppCompatActivity {
         previewView = new PreviewView(this);
         previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
-        root.addView(previewView,new LinearLayout.LayoutParams(-1,0,1.15f));
+        root.addView(previewView,new LinearLayout.LayoutParams(-1,0,1.05f));
 
         captureButton = new Button(this);
         captureButton.setText("СДЕЛАТЬ ФОТО");
         captureButton.setAllCaps(false);
         captureButton.setOnClickListener(v -> capturePhoto());
-        LinearLayout.LayoutParams captureParams = new LinearLayout.LayoutParams(-1,dp(48));
-        captureParams.topMargin = dp(6);
+        LinearLayout.LayoutParams captureParams = new LinearLayout.LayoutParams(-1,dp(46));
+        captureParams.topMargin = dp(5);
         root.addView(captureButton,captureParams);
 
-        Button galleryButton = new Button(this);
-        galleryButton.setText("ЗАГРУЗИТЬ ИЗ ГАЛЕРЕИ");
+        galleryButton = new Button(this);
+        galleryButton.setText("ДОБАВИТЬ ФОТО ИЗ ГАЛЕРЕИ");
         galleryButton.setAllCaps(false);
         galleryButton.setOnClickListener(v -> openGallery());
-        LinearLayout.LayoutParams galleryParams = new LinearLayout.LayoutParams(-1,dp(46));
-        galleryParams.topMargin = dp(4);
+        LinearLayout.LayoutParams galleryParams = new LinearLayout.LayoutParams(-1,dp(44));
+        galleryParams.topMargin = dp(3);
         root.addView(galleryButton,galleryParams);
 
         status = new TextView(this);
@@ -138,14 +198,14 @@ public class FaceStudioActivity extends AppCompatActivity {
         root.addView(status);
 
         analyzeButton = new Button(this);
-        analyzeButton.setText("АНАЛИЗИРОВАТЬ МОИ ФОТО");
+        analyzeButton.setText("ПОСТРОИТЬ МОЙ ПРОФИЛЬ ЛИЦА");
         analyzeButton.setAllCaps(false);
         analyzeButton.setEnabled(false);
         analyzeButton.setOnClickListener(v -> analyzePhotos());
         root.addView(analyzeButton,new LinearLayout.LayoutParams(-1,dp(48)));
 
         report = new TextView(this);
-        report.setText("Сначала сделай несколько фотографий.");
+        report.setText("Добавь от 3 до 6 фотографий, чтобы построить профиль.");
         report.setTextColor(android.graphics.Color.WHITE);
         report.setTextSize(13);
         report.setPadding(0,dp(8),0,dp(8));
@@ -176,19 +236,27 @@ public class FaceStudioActivity extends AppCompatActivity {
                 if (previewView.getDisplay() != null) imageCapture.setTargetRotation(previewView.getDisplay().getRotation());
                 provider.unbindAll();
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, imageCapture);
-                status.setText("Готово · фотографий: 0");
+                updatePhotoStatus("Камера готова");
             } catch (Exception e) {
                 status.setText("Ошибка камеры: " + e.getMessage());
             }
         }, ContextCompat.getMainExecutor(this));
     }
 
+    private void updatePhotoStatus(String prefix) {
+        status.setText(prefix + " · фото: " + capturedPhotos.size() + "/6");
+        analyzeButton.setEnabled(capturedPhotos.size() >= 3 && capturedPhotos.size() <= MAX_PHOTOS && !analyzing);
+        captureButton.setEnabled(capturedPhotos.size() < MAX_PHOTOS && !analyzing);
+        galleryButton.setEnabled(capturedPhotos.size() < MAX_PHOTOS && !analyzing);
+    }
+
     private void openGallery() {
+        if (capturedPhotos.size() >= MAX_PHOTOS) return;
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
         intent.setType("image/*");
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        startActivityForResult(Intent.createChooser(intent, "Выбери фотографии лица"), GALLERY_REQUEST);
+        startActivityForResult(Intent.createChooser(intent, "Выбери до " + (MAX_PHOTOS-capturedPhotos.size()) + " фотографий"), GALLERY_REQUEST);
     }
 
     @Override
@@ -198,11 +266,10 @@ public class FaceStudioActivity extends AppCompatActivity {
         ArrayList<Uri> selected = new ArrayList<>();
         if (data.getClipData() != null) {
             for (int i = 0; i < data.getClipData().getItemCount(); i++) selected.add(data.getClipData().getItemAt(i).getUri());
-        } else if (data.getData() != null) {
-            selected.add(data.getData());
-        }
+        } else if (data.getData() != null) selected.add(data.getData());
         int added = 0;
         for (Uri uri : selected) {
+            if (capturedPhotos.size() >= MAX_PHOTOS) break;
             try {
                 File imported = new File(getCacheDir(), "gallery_face_" + System.currentTimeMillis() + "_" + added + ".jpg");
                 try (InputStream input = getContentResolver().openInputStream(uri);
@@ -217,15 +284,14 @@ public class FaceStudioActivity extends AppCompatActivity {
                     added++;
                 } else imported.delete();
             } catch (Exception e) {
-                android.util.Log.e("NEUROFACE", "Не удалось импортировать фото: " + uri, e);
+                android.util.Log.e("NEUROFACE", "Gallery import failed", e);
             }
         }
-        status.setText("Добавлено из галереи: " + added + " · всего фото: " + capturedPhotos.size());
-        analyzeButton.setEnabled(capturedPhotos.size() >= 2);
+        updatePhotoStatus("Добавлено из галереи: " + added);
     }
 
     private void capturePhoto() {
-        if (imageCapture == null || analyzing) return;
+        if (imageCapture == null || analyzing || capturedPhotos.size() >= MAX_PHOTOS) return;
         File directory = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
         if (directory == null) {
             status.setText("Не удалось открыть хранилище фотографий");
@@ -239,11 +305,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             @Override
             public void onImageSaved(@NonNull ImageCapture.OutputFileResults result) {
                 capturedPhotos.add(file);
-                runOnUiThread(() -> {
-                    status.setText("Сохранено фото: " + capturedPhotos.size() + " · сделай ещё несколько");
-                    analyzeButton.setEnabled(capturedPhotos.size() >= 2);
-                    captureButton.setEnabled(true);
-                });
+                runOnUiThread(() -> updatePhotoStatus("Фото сохранено"));
             }
             @Override
             public void onError(@NonNull ImageCaptureException exception) {
@@ -256,11 +318,10 @@ public class FaceStudioActivity extends AppCompatActivity {
     }
 
     private void analyzePhotos() {
-        if (analyzing || capturedPhotos.size() < 2) return;
+        if (analyzing || capturedPhotos.size() < 3 || capturedPhotos.size() > MAX_PHOTOS) return;
         analyzing = true;
-        captureButton.setEnabled(false);
-        analyzeButton.setEnabled(false);
-        status.setText("Анализирую " + capturedPhotos.size() + " фотографий…");
+        updatePhotoStatus("Анализирую");
+        status.setText("Анализирую геометрию лица…");
         cameraExecutor.execute(() -> {
             ArrayList<double[]> measurements = new ArrayList<>();
             int failed = 0;
@@ -268,7 +329,8 @@ public class FaceStudioActivity extends AppCompatActivity {
             try {
                 BaseOptions base = BaseOptions.builder().setModelAssetPath("face_landmarker.task").build();
                 FaceLandmarker.FaceLandmarkerOptions options = FaceLandmarker.FaceLandmarkerOptions.builder()
-                        .setBaseOptions(base).setRunningMode(RunningMode.IMAGE).setNumFaces(1).build();
+                        .setBaseOptions(base).setRunningMode(RunningMode.IMAGE).setNumFaces(1)
+                        .setOutputFaceBlendshapes(true).setOutputFacialTransformationMatrixes(true).build();
                 landmarker = FaceLandmarker.createFromOptions(this,options);
                 for (File file : new ArrayList<>(capturedPhotos)) {
                     Bitmap bitmap = null;
@@ -279,21 +341,11 @@ public class FaceStudioActivity extends AppCompatActivity {
                         FaceLandmarkerResult result = landmarker.detect(image);
                         if (result.faceLandmarks().isEmpty()) { failed++; continue; }
                         List<NormalizedLandmark> p = result.faceLandmarks().get(0);
-                        double faceWidth = dist(p,234,454);
-                        double faceHeight = dist(p,10,152);
-                        if (faceWidth <= 0 || faceHeight <= 0) { failed++; continue; }
-                        double leftEye = dist(p,33,133);
-                        double rightEye = dist(p,362,263);
-                        measurements.add(new double[] {
-                            faceWidth/faceHeight,
-                            dist(p,172,397)/faceWidth,
-                            (leftEye+rightEye)/(2.0*faceWidth),
-                            dist(p,133,362)/faceWidth,
-                            dist(p,98,327)/faceWidth,
-                            dist(p,6,1)/faceHeight,
-                            dist(p,61,291)/faceWidth,
-                            Math.abs(p.get(152).y()-p.get(14).y())/faceHeight
-                        });
+                        if (p.size() < 468) { failed++; continue; }
+                        double fw = dist(p,234,454);
+                        double fh = dist(p,10,152);
+                        if (fw <= 0.0001 || fh <= 0.0001) { failed++; continue; }
+                        measurements.add(measure(p,fw,fh));
                     } catch (Exception ex) { failed++; }
                     finally { if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle(); }
                 }
@@ -303,9 +355,8 @@ public class FaceStudioActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     status.setText("Ошибка анализа");
                     report.setText(message);
-                    captureButton.setEnabled(true);
-                    analyzeButton.setEnabled(!capturedPhotos.isEmpty());
                     analyzing = false;
+                    updatePhotoStatus("Готово");
                 });
                 return;
             }
@@ -313,44 +364,110 @@ public class FaceStudioActivity extends AppCompatActivity {
             if (measurements.isEmpty()) {
                 runOnUiThread(() -> {
                     status.setText("Лицо не распознано");
-                    report.setText("Не удалось распознать лицо. Попробуй сделать кадры анфас при хорошем освещении, чтобы лицо целиком помещалось в рамку.");
-                    captureButton.setEnabled(true);
-                    analyzeButton.setEnabled(capturedPhotos.size() >= 2);
+                    report.setText("Не удалось распознать лицо. Попробуй кадры анфас и в три четверти при хорошем освещении. Не используй групповые фотографии.");
                     analyzing = false;
+                    updatePhotoStatus("Попробуй ещё раз");
                 });
                 return;
             }
-            double[] avg = new double[8];
+            double[] avg = new double[NAMES.length];
+            double[] variance = new double[NAMES.length];
             for (double[] m : measurements) for (int i=0;i<avg.length;i++) avg[i] += m[i];
             for (int i=0;i<avg.length;i++) avg[i] /= measurements.size();
-            StringBuilder sb = new StringBuilder();
-            sb.append("ТВОЙ ПРОФИЛЬ ЛИЦА\n");
-            sb.append("Распознано кадров: ").append(measurements.size()).append(" из ").append(capturedPhotos.size()).append("\n\n");
-            sb.append("ЦЕЛЕВЫЕ ПРОПОРЦИИ\n");
-            sb.append(String.format(Locale.US,"Ширина лица / высота: %.3f\n",avg[0]));
-            sb.append(String.format(Locale.US,"Ширина челюсти / ширина лица: %.3f\n",avg[1]));
-            sb.append(String.format(Locale.US,"Ширина глаза / ширина лица: %.3f\n",avg[2]));
-            sb.append(String.format(Locale.US,"Расстояние между глазами / ширина лица: %.3f\n",avg[3]));
-            sb.append(String.format(Locale.US,"Ширина носа / ширина лица: %.3f\n",avg[4]));
-            sb.append(String.format(Locale.US,"Длина носа / высота лица: %.3f\n",avg[5]));
-            sb.append(String.format(Locale.US,"Ширина рта / ширина лица: %.3f\n",avg[6]));
-            sb.append(String.format(Locale.US,"Высота подбородка / высота лица: %.3f\n",avg[7]));
-            sb.append("\nКАК ПЕРЕНЕСТИ В inZOI\n");
-            sb.append("• Выбери пресет с наиболее похожей общей формой лица.\n");
-            sb.append("• В Face → Basic Edit настрой общие контуры и расположение черт.\n");
-            sb.append("• В Detailed Edit уточни глаза, нос, губы, челюсть и подбородок.\n");
-            sb.append("• Сверяй пропорции своего лица с Zoi при одинаковом ракурсе.\n");
-            sb.append("\nВАЖНО: эти числа описывают пропорции твоих фотографий, а не значения игровых ползунков. Для точных игровых значений нужна отдельная калибровка каждого узла редактора inZOI.\n");
-            if (failed > 0) sb.append("\nНе удалось обработать кадров: ").append(failed);
-            final String output = sb.toString();
+            for (double[] m : measurements) for (int i=0;i<variance.length;i++) variance[i] += (m[i]-avg[i])*(m[i]-avg[i]);
+            for (int i=0;i<variance.length;i++) variance[i] = Math.sqrt(variance[i]/measurements.size());
+            String output = buildReport(avg,variance,measurements.size(),capturedPhotos.size(),failed);
             runOnUiThread(() -> {
-                status.setText("Анализ готов · обработано " + measurements.size() + " фото");
+                status.setText("Профиль построен · распознано " + measurements.size() + "/" + capturedPhotos.size());
                 report.setText(output);
-                captureButton.setEnabled(true);
-                analyzeButton.setEnabled(true);
                 analyzing = false;
+                updatePhotoStatus("Анализ завершён");
             });
         });
+    }
+
+    private double[] measure(List<NormalizedLandmark> p,double fw,double fh) {
+        double[] v = new double[NAMES.length];
+        v[0] = fw/fh;
+        v[1] = dist(p,127,356)/fw;
+        v[2] = dist(p,172,397)/fw;
+        v[3] = dist(p,168,2)/fh;
+        v[4] = Math.abs(p.get(10).y()-((p.get(105).y()+p.get(334).y())/2.0))/fh;
+        v[5] = dist(p,107,336)/fw;
+        v[6] = dist(p,70,105)/fw;
+        v[7] = dist(p,300,334)/fw;
+        v[8] = dist(p,33,133)/fw;
+        v[9] = dist(p,362,263)/fw;
+        v[10] = verticalSpan(p,159,145)/fw;
+        v[11] = verticalSpan(p,386,374)/fw;
+        v[12] = dist(p,133,362)/fw;
+        v[13] = p.size()> irisIndexLeft() ? dist(p,468,469)/fw : 0;
+        v[14] = p.size()> irisIndexRight() ? dist(p,473,474)/fw : 0;
+        v[15] = dist(p,168,6)/fw;
+        v[16] = dist(p,98,327)/fw;
+        v[17] = dist(p,6,2)/fh;
+        v[18] = (p.get(1).z()-p.get(168).z())/fw;
+        v[19] = dist(p,50,123)/fw;
+        v[20] = dist(p,280,352)/fw;
+        v[21] = Math.abs(p.get(50).y()-p.get(123).y())/fh;
+        v[22] = Math.abs(p.get(280).y()-p.get(352).y())/fh;
+        v[23] = dist(p,61,291)/fw;
+        v[24] = verticalSpan(p,13,14)/fw;
+        v[25] = dist(p,78,308)/fw;
+        v[26] = dist(p, lipsLowerLeft(), lipsLowerRight())/fw;
+        v[27] = dist(p,172,397)/fw;
+        v[28] = dist(p, chinLeft(), chinRight())/fw;
+        v[29] = Math.abs(p.get(152).y()-p.get(17).y())/fh;
+        v[30] = (p.get( chinTip() ).z()-p.get(152).z())/fw;
+        v[31] = Math.abs(v[8]-v[9]);
+        v[32] = Math.abs(v[6]-v[7]);
+        v[33] = Math.abs(v[19]-v[20]);
+        v[34] = (p.get(263).y()-p.get(33).y())/fw;
+        v[35] = (p.get(291).y()-p.get(61).y())/fw;
+        v[36] = (p.get(397).y()-p.get(172).y())/fw;
+        v[37] = (p.get(1).z()-p.get(168).z())/fw;
+        v[38] = (p.get(9).z()-p.get(168).z())/fw;
+        v[39] = (p.get(152).z()-p.get(1).z())/fw;
+        return v;
+    }
+
+    private int irisIndexLeft() { return 469; }
+    private int irisIndexRight() { return 474; }
+    private int lipsLowerLeft() { return 17; }
+    private int lipsLowerRight() { return 17; }
+    private int chinLeft() { return 150; }
+    private int chinRight() { return 379; }
+    private int chinTip() { return 152; }
+
+    private String buildReport(double[] avg,double[] sd,int accepted,int total,int failed) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("ПОЛНЫЙ ГЕОМЕТРИЧЕСКИЙ ПРОФИЛЬ ЛИЦА\n");
+        sb.append("Успешно распознано: ").append(accepted).append(" из ").append(total).append(" кадров\n");
+        sb.append("Измерено характеристик: ").append(NAMES.length).append("\n\n");
+        for (int g=0;g<GROUPS.length;g++) {
+            sb.append("◆ ").append(GROUPS[g]).append("\n");
+            for (int i=GROUP_RANGES[g][0];i<GROUP_RANGES[g][1];i++) {
+                sb.append("• ").append(NAMES[i]).append(": ")
+                  .append(String.format(Locale.US,"%.4f",avg[i]));
+                if (sd[i] > 0.025) sb.append("  (разброс ракурсов: ").append(String.format(Locale.US,"%.3f",sd[i])).append(")");
+                sb.append("\n");
+            }
+            sb.append("\n");
+        }
+        sb.append("КАК ИСПОЛЬЗОВАТЬ В inZOI\n");
+        sb.append("1. Начни с формы головы и общей ширины/высоты.\n");
+        sb.append("2. Перейди к лбу, бровям и глазам.\n");
+        sb.append("3. Настрой нос, скулы, щёки и рот.\n");
+        sb.append("4. Заверши челюстью, подбородком и деталями.\n\n");
+        sb.append("ТОЧНОСТЬ И ОГРАНИЧЕНИЯ\n");
+        sb.append("Это геометрические отношения по 3D-ориентирам MediaPipe, а не значения игровых ползунков. Нельзя напрямую подставлять эти числа в inZOI: для этого требуется отдельная калибровка каждого ползунка на игровом персонаже. Профиль помогает воспроизводить пропорции, но не гарантирует точное совпадение.\n");
+        sb.append("Фотографии с разных ракурсов дают разный масштаб и перспективу. Если разброс велик, пересними кадры при одинаковом расстоянии и мягком освещении.\n");
+        if (failed > 0) sb.append("\nНе обработано кадров: ").append(failed);
+        return sb.toString();
+    }
+
+    private double verticalSpan(List<NormalizedLandmark> p,int a,int b) {
+        return Math.abs(p.get(a).y()-p.get(b).y());
     }
 
     private Bitmap decodeOriented(File file) throws IOException {
