@@ -25,4 +25,4 @@ Name: "{autodesktop}\inZOI Face Studio Bridge"; Filename: "{app}\FaceStudioBridg
 Filename: "{app}\FaceStudioBridge.exe"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\FaceStudioBridge.exe"; Parameters: "--tray"; Flags: nowait skipifnotsilent
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "FaceStudioBridge"; Flags: uninstallDeleteValue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "FaceStudioBridge"; Flags: uninsdeletevalue
