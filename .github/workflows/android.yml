@@ -1,4 +1,4 @@
-name: Build inZOI Face Studio APK
+name: Build inZOI Face Studio and Windows Bridge
 
 on:
   push:
@@ -10,7 +10,38 @@ permissions:
   contents: write
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish Windows Bridge
+        working-directory: bridge
+        run: dotnet publish Bridge.csproj -c Release -r win-x64 --self-contained true -o publish -p:DebugType=None
+      - name: Test TLS pairing, profiles and revocation
+        working-directory: bridge
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path .\publish\FaceStudioBridge.exe).Path -WorkingDirectory $PWD.Path -ArgumentList '--test' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Bridge timeout" }
+          if ($p.ExitCode -ne 0) { Get-Content smoke-error.txt; throw "Bridge test failed" }
+      - name: Build Windows installer
+        working-directory: bridge
+        run: |
+          $compiler = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          & $compiler Setup.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-bridge
+          path: bridge/installer/FaceStudioBridge-Setup-x64.exe
+          if-no-files-found: error
   build:
+    needs: windows
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -64,7 +95,11 @@ jobs:
       - name: Build unsigned release
         run: gradle --no-daemon assembleRelease
 
-      - name: Sign release APK
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-bridge
+
+      - name: Sign release APK and Windows update
         id: apk
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -83,6 +118,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/studio.jks" \
             --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
             --out app-release.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          tag=2.0.0
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then tag="$GITHUB_REF_NAME"; fi
+          java tools/SignBridge.java "$RUNNER_TEMP/studio.jks" FaceStudioBridge-Setup-x64.exe "$tag"
           echo "path=app-release.apk" >> "$GITHUB_OUTPUT"
 
       - name: Check APK signing certificate against previous release
@@ -125,35 +163,31 @@ jobs:
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && '1.9.2' || github.ref_name }}
-          name: inZOI Face Studio ${{ github.ref == 'refs/heads/main' && 'v1.9.2' || github.ref_name }}
+          tag_name: ${{ github.ref == 'refs/heads/main' && '2.0.0' || github.ref_name }}
+          name: inZOI Face Studio ${{ github.ref == 'refs/heads/main' && 'v2.0.0' || github.ref_name }}
           generate_release_notes: false
           body: |
-            ## inZOI Face Studio 1.9.2
-
-            Android-инструмент для анализа геометрии лица и facial capture.
-
-            ### Новое в версии 1.9.2
-            - Исправлено направление наклона головы к левому и правому плечу (HeadRoll). Повороты и кивки сохранены.
-            - Проверка обновлений поддерживает адреса NEUROFACE и inZOI-Face-Studio.
-            - Имя источника Live Link осталось NEUROFACE.
-
-            ### Что внутри
-            - Анализ до 6 фотографий лица с разных ракурсов.
-            - 40 геометрических показателей лица, сгруппированных по 8 зонам.
-            - Оценка асимметрии и пропорций.
-            - Захват лица с камеры в реальном времени.
-            - 8 языков интерфейса: русский, английский, китайский, немецкий, французский, испанский, японский и корейский.
+            ## inZOI Face Studio 2.0.0
 
             ### Установка
-            Скачайте **${{ steps.apk.outputs.path }}** из раздела Assets ниже и установите на Android.
+            - На Android установите **app-release.apk** поверх 1.9.2.
+            - На Windows x64 установите **FaceStudioBridge-Setup-x64.exe**. Файл .sig нужен только для автоматической проверки подписи.
+            - В одной домашней сети откройте «Создание своего ZOI» → Bridge, отсканируйте QR-код с ПК. После анализа фото нажмите Bridge → «Отправить на ПК».
+
+            ### Windows Bridge
+            - Ярлык, трей, автозапуск по выбору, проверка и автоматическая установка обновлений с проверкой подписи.
+            - По локальной сети передаются 40 измерений и отчёт. Фотографии остаются на телефоне.
+            - Резервные копии выбранных файлов пресетов и восстановление в новый файл.
+
+            Профиль JSON пока не импортируется в inZOI. Игровые сохранения не изменяются.
 
             ${{ steps.signing.outputs.notice }}
 
             `APK-CERT-SHA256: ${{ steps.signing.outputs.fingerprint }}`
 
-            **Ограничения:** анализ выдаёт геометрические измерения, а не готовые значения ползунков редактора inZOI. Совместимость с официальным протоколом Live Link пока не подтверждена.
-
-            Неофициальный инструмент сообщества. Не связан с KRAFTON или inZOI.
-          files: ${{ steps.apk.outputs.path }}
+            Неофициальный инструмент сообщества. Не связан с KRAFTON.
+          files: |
+            app-release.apk
+            FaceStudioBridge-Setup-x64.exe
+            FaceStudioBridge-Setup-x64.exe.sig
           fail_on_unmatched_files: true
