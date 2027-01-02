@@ -61,7 +61,7 @@ final class StudioUi {
     static LinearLayout navigation(Context c,boolean home,Runnable openHome,Runnable openReport){
         LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER);row.setBackgroundColor(NAV);
         addTab(row,"home",I18n.t(c,"Главная"),home,openHome);
-        addTab(row,"report",I18n.t(c,"Создание своего ZOI"),!home,openReport);
+        addTab(row,"portrait",I18n.t(c,"Создание своего ZOI"),!home,openReport);
         return row;
     }
     private static void addTab(LinearLayout row,String icon,String title,boolean selected,Runnable callback){
@@ -84,7 +84,17 @@ final class StudioUi {
             p.setColor(color);p.setStrokeWidth(1.8f);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
             switch(type){
                 case "home": fill(c,2,11,12,2,22,11,20,11,20,22,14.5f,22,14.5f,15,9.5f,15,9.5f,22,4,22,4,11);break;
-                case "report":line(c,3,21,3,11,8,7,12,11,20,3,20,21,3,21);line(c,8,14,8,19);line(c,12,15,12,19);line(c,16,11,16,19);break;
+                case "portrait":
+                    c.drawCircle(9,7,4.5f,p);
+                    Path shoulders=new Path();
+                    shoulders.moveTo(2,21);shoulders.cubicTo(2,15,6,13.8f,9,13.8f);
+                    shoulders.lineTo(10.5f,14);shoulders.moveTo(2,21);shoulders.lineTo(9,21);
+                    c.drawPath(shoulders,p);
+                    line(c,12,21,12.8f,17.4f,19.5f,10.7f,22.3f,13.5f,15.6f,20.2f,12,21);
+                    line(c,17.7f,12.5f,20.5f,15.3f);break;
+                case "update":
+                    line(c,12,2,12,15);line(c,7,10,12,15,17,10);
+                    line(c,3,15,3,21,21,21,21,15);break;
                 case "gear":
                     Path gear=new Path();
                     for(int i=0;i<32;i++){double a=Math.PI*2*i/32-Math.PI/2;float r=(i%4==0||i%4==3)?8.4f:10.4f;float x=12+(float)Math.cos(a)*r,y=12+(float)Math.sin(a)*r;if(i==0)gear.moveTo(x,y);else gear.lineTo(x,y);}

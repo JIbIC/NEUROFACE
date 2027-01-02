@@ -11,6 +11,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class SettingsActivity extends AppCompatActivity {
+    private final GithubUpdates updates=new GithubUpdates(this);
+    @Override protected void onDestroy(){updates.close();super.onDestroy();}
     private SharedPreferences prefs;
     private LinearLayout root;
     private int dp(float v){return StudioUi.dp(this,v);}
@@ -72,6 +74,12 @@ public class SettingsActivity extends AppCompatActivity {
         divider(video);
         option(video,"camera",t("Источник"),"camera",new String[]{t("Фронтальная камера"),t("Основная камера")},new String[]{"front","back"},"front",false);
 
+        LinearLayout updateCard=card(12);
+        String version;
+        try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(android.content.pm.PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
+        TextView installed=setting(updateCard,"update",t("Проверить обновления"),version,true,()->{});
+        ((View)installed.getParent()).setOnClickListener(v->updates.check(installed,version));
         LinearLayout note=card(0);LinearLayout noteRow=row(note,"info",true,0);noteRow.setClickable(false);
         TextView noteText=StudioUi.text(this,t("После возврата камера покажет фактические разрешение и FPS. Качество влияет на детализацию анализа и сжатие фото."),13,0xffd9c6f5,false);
         noteText.setPadding(0,dp(11),0,dp(11));noteRow.addView(noteText,new LinearLayout.LayoutParams(0,-2,1));

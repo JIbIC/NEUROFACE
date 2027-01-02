@@ -40,6 +40,14 @@ public final class I18n {
     }
     private static final java.util.Map<String,String[]> TRANSLATIONS=new java.util.HashMap<>();
     static {
+        add("Проверить обновления","Check for updates","检查更新","Nach Updates suchen","Rechercher des mises à jour","Buscar actualizaciones","更新を確認","업데이트 확인");
+        add("Обновления","Updates","更新","Updates","Mises à jour","Actualizaciones","更新","업데이트");
+        add("Проверка…","Checking…","检查中…","Prüfen…","Recherche…","Buscando…","確認中…","확인 중…");
+        add("Нет браузера","No browser available","没有浏览器","Kein Browser","Aucun navigateur","No hay navegador","ブラウザがありません","브라우저 없음");
+        add("Не удалось проверить обновления.","Update check failed.","检查更新失败。","Updateprüfung fehlgeschlagen.","Échec de la vérification.","Error al buscar actualizaciones.","更新の確認に失敗しました。","업데이트 확인 실패");
+        add("Установлена последняя версия","Up to date","已是最新版本","Aktuell","Version à jour","Versión actualizada","最新版です","최신 버전입니다");
+        add("Скачать APK","Download APK","下载 APK","APK herunterladen","Télécharger l’APK","Descargar APK","APKをダウンロード","APK 다운로드");
+        add("Откройте скачанный APK и подтвердите установку.","Open the downloaded APK and confirm installation.","打开下载的 APK 并确认安装。","APK öffnen und Installation bestätigen.","Ouvrez l’APK téléchargé et confirmez l’installation.","Abre el APK descargado y confirma la instalación.","ダウンロードしたAPKを開き、インストールを確認してください。","다운로드한 APK를 열고 설치를 확인하세요.");
         add("Формат передачи","Stream format","传输格式","Übertragungsformat","Format du flux","Formato de envío","送信形式","전송 형식");
         add("Главная","Home","首页","Start","Accueil","Inicio","ホーム","홈");
         add("Создание своего ZOI","Create your ZOI","创建自己的 ZOI","Eigenen ZOI erstellen","Créer son ZOI","Crear tu ZOI","自分のZOIを作成","나만의 ZOI 만들기");
