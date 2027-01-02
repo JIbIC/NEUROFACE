@@ -60,6 +60,8 @@ public class MainActivity extends AppCompatActivity {
     private volatile int targetPort = 11111;
     private long lastTimestamp = 0;
     private String activeQuality = "high";
+    private volatile int desiredFps = 30;
+    private long lastProcessedFrameTime = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -283,12 +285,11 @@ public class MainActivity extends AppCompatActivity {
                 preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
                 android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
+                desiredFps = prefs.getInt("fps", 30);
                 String[] dims = prefs.getString("resolution", "640x480").split("x");
                 int width = 640, height = 480;
                 try { width = Integer.parseInt(dims[0]); height = Integer.parseInt(dims[1]); } catch (Exception ignored) {}
-                int fps = prefs.getInt("fps", 30);
                 ImageAnalysis analysis = new ImageAnalysis.Builder()
-                        .setTargetFrameRate(new android.util.Range<>(fps, fps))
                         .setTargetResolution(new Size(width, height))
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
@@ -308,7 +309,11 @@ public class MainActivity extends AppCompatActivity {
     private void analyzeFrame(ImageProxy image) {
         try {
             if (landmarker == null) return;
-            long timestamp = System.currentTimeMillis();
+            long now = System.currentTimeMillis();
+            long frameInterval = 1000L / Math.max(1, desiredFps);
+            if (now - lastProcessedFrameTime < frameInterval) return;
+            lastProcessedFrameTime = now;
+            long timestamp = now;
             if (timestamp <= lastTimestamp) timestamp = lastTimestamp + 1;
             lastTimestamp = timestamp;
 
