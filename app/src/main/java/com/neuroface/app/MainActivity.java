@@ -100,7 +100,7 @@ public class MainActivity extends AppCompatActivity {
         root.addView(subtitle, new LinearLayout.LayoutParams(-1, -2));
 
         Button languageButton = new Button(this);
-        languageButton.setText("ЯЗЫК / LANGUAGE");
+        languageButton.setText(I18n.t(this, "ЯЗЫК / LANGUAGE"));
         languageButton.setAllCaps(false);
         languageButton.setTextSize(11);
         languageButton.setOnClickListener(v -> I18n.showPicker(this, languageButton, this::recreate));
@@ -222,7 +222,7 @@ public class MainActivity extends AppCompatActivity {
                         .setOutputFaceBlendshapes(true)
                         .setOutputFacialTransformationMatrixes(true)
                         .setResultListener(this::onFaceResult)
-                        .setErrorListener(error -> runOnUiThread(() -> status.setText("Ошибка модели: " + error.getMessage())))
+                        .setErrorListener(error -> runOnUiThread(() -> status.setText(I18n.t(this, "Ошибка модели: ") + error.getMessage())))
                         .build();
                 landmarker = FaceLandmarker.createFromOptions(this, options);
                 runOnUiThread(() -> {
@@ -230,7 +230,7 @@ public class MainActivity extends AppCompatActivity {
                     bindCamera();
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> status.setText("Ошибка запуска: " + e.getMessage()));
+                runOnUiThread(() -> status.setText(I18n.t(this, "Ошибка запуска: ") + e.getMessage()));
             }
         });
     }
@@ -253,7 +253,7 @@ public class MainActivity extends AppCompatActivity {
                 provider.unbindAll();
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis);
             } catch (Exception e) {
-                status.setText("Ошибка камеры: " + e.getMessage());
+                status.setText(I18n.t(this, "Ошибка камеры: ") + e.getMessage());
             }
         }, ContextCompat.getMainExecutor(this));
     }
@@ -275,7 +275,7 @@ public class MainActivity extends AppCompatActivity {
                     .build();
             landmarker.detectAsync(mpImage, processingOptions, timestamp);
         } catch (Exception e) {
-            runOnUiThread(() -> status.setText("Ошибка кадра: " + e.getMessage()));
+            runOnUiThread(() -> status.setText(I18n.t(this, "Ошибка кадра: ") + e.getMessage()));
         } finally {
             image.close();
         }
@@ -340,7 +340,7 @@ public class MainActivity extends AppCompatActivity {
             targetIp = ip;
             streaming = true;
             startButton.setText(I18n.t(this, "ОСТАНОВИТЬ"));
-            status.setText("Отправка данных на " + targetIp + ":" + targetPort);
+            status.setText(I18n.t(this, "Отправка данных на ") + targetIp + ":" + targetPort);
         } else {
             streaming = false;
             startButton.setText(I18n.t(this, "НАЧАТЬ ОТСЛЕЖИВАНИЕ"));
@@ -356,7 +356,7 @@ public class MainActivity extends AppCompatActivity {
                 DatagramPacket packet = new DatagramPacket(bytes, bytes.length, address, targetPort);
                 socket.send(packet);
             } catch (Exception e) {
-                runOnUiThread(() -> status.setText("Сеть: " + e.getMessage()));
+                runOnUiThread(() -> status.setText(I18n.t(this, "Сеть: ") + e.getMessage()));
             }
         });
     }
