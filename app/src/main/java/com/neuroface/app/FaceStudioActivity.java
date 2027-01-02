@@ -54,7 +54,33 @@ public class FaceStudioActivity extends AppCompatActivity {
     private static final int MAX_PHOTOS = 6;
     private PreviewView previewView;
     private TextView status;
-    private TextView bridgeButton;
+    private Button bridgeButton;
+    private TextView guide;
+    private String photoGuide;
+    private boolean transferring, sent, failedTransfer;
+    private String computer(){return getSharedPreferences("bridge",MODE_PRIVATE).getString("pc",null);}
+    private void refreshBridge(){
+        boolean paired=computer()!=null, ready=bridgeValues!=null;
+        bridgeButton.setEnabled(!transferring&&!analyzing);
+        bridgeButton.setText(transferring?(ready&&paired?label("Отправка…","Sending…"):label("Подключение…","Pairing…")):
+            !paired?label("Подключить ПК через Bridge","Pair PC via Bridge"):
+            !ready?label("Bridge  ·  ПК привязан","Bridge  ·  PC paired"):
+            sent?label("Отправить ещё раз","Send again"):label("Отправить на ПК","Send to PC"));
+        guide.setText(failedTransfer?label("Проверь Bridge и общую сеть. Для смены ПК нажми Bridge вверху.","Check Bridge and your local network. Tap Bridge above to change PC."):
+            sent?label("Профиль сохранён. На ПК открой «Профили лица» → «Посмотреть отчёт».","Saved. In Windows Bridge, open the latest report."):
+            ready?label("Bridge передаст 40 измерений и отчёт. Фотографии останутся на телефоне.","Bridge sends 40 measurements and a report. Photos stay on your phone."):photoGuide);
+    }
+    private void primaryBridge(){
+        if(transferring||analyzing)return;
+        String code=computer();
+        if(code==null)scanBridge();
+        else if(bridgeValues==null)bridgeMenu();
+        else if(!sent)transfer(code,bridgeValues);
+        else new androidx.appcompat.app.AlertDialog.Builder(this)
+            .setMessage(label("Сохранить ещё одну копию на ПК?","Save another copy on the PC?"))
+            .setPositiveButton(label("Отправить","Send"),(d,i)->transfer(code,bridgeValues))
+            .setNegativeButton(android.R.string.cancel,null).show();
+    }
     private double[] bridgeValues;
     private int bridgeCount;
     private final androidx.activity.result.ActivityResultLauncher<Intent> scanner=
@@ -68,6 +94,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         scanner.launch(new Intent(this,BridgeScanActivity.class));
     }
     private void bridgeMenu(){
+        if(transferring||analyzing)return;
         var prefs=getSharedPreferences("bridge",MODE_PRIVATE);
         String code=prefs.getString("pc",null);
         if(code==null){scanBridge();return;}
@@ -75,13 +102,13 @@ public class FaceStudioActivity extends AppCompatActivity {
             .setMessage(bridgeValues==null?label("ПК привязан. Сначала выполни анализ фото.","PC paired. Analyze your photos first."):
               label("На ПК будут отправлены 40 измерений и отчёт без фотографий.","Send 40 measurements and a report without photos."))
             .setNegativeButton(label("Отмена","Cancel"),null)
-            .setNeutralButton(label("Забыть ПК","Forget PC"),(d,i)->prefs.edit().clear().apply());
-        if(bridgeValues!=null)dialog.setPositiveButton(label("Отправить на ПК","Send to PC"),(d,i)->transfer(code,bridgeValues));
+            .setNeutralButton(label("Забыть ПК","Forget PC"),(d,i)->{prefs.edit().clear().apply();sent=false;failedTransfer=false;refreshBridge();});
+        if(bridgeValues!=null)dialog.setPositiveButton(label("Отправить на ПК","Send to PC"),(d,i)->primaryBridge());
         dialog.show();
     }
     private void transfer(String code,double[] values){
         String message=report.getText().toString();
-        bridgeButton.setEnabled(false);bridgeButton.setText("…");
+        transferring=true;failedTransfer=false;refreshBridge();
         new Thread(()->{
             boolean ok=false;
             try{
@@ -91,11 +118,16 @@ public class FaceStudioActivity extends AppCompatActivity {
             boolean success=ok;
             runOnUiThread(()->{
                 if(isDestroyed()||isFinishing())return;
-                bridgeButton.setEnabled(true);bridgeButton.setText("Bridge");
+                transferring=false;
+                if(values==bridgeValues||values==null){
+                    failedTransfer=!success;
+                    sent=success&&values!=null;
+                }
+                refreshBridge();
                 String result=success?(values==null?label("ПК привязан","PC paired"):label("Профиль сохранён на ПК","Profile saved on PC")):
                    label("Проверь QR-код, общую сеть и доступ Bridge через брандмауэр Windows.","Check the QR code, local network and Windows firewall.");
                 android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
-                if(success&&values==null&&bridgeValues!=null)bridgeMenu();
+
             });
         }).start();
     }
@@ -191,18 +223,19 @@ public class FaceStudioActivity extends AppCompatActivity {
         header.addView(title,new LinearLayout.LayoutParams(0,dp(46),1));
         title.setAutoSizeTextTypeUniformWithConfiguration(12,20,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         title.setMaxLines(2);
-        bridgeButton=StudioUi.text(this,"Bridge",14,StudioUi.WHITE,true);
-        bridgeButton.setGravity(Gravity.CENTER);
-        bridgeButton.setBackground(StudioUi.clickable(this,StudioUi.CARD,18));
-        bridgeButton.setOnClickListener(v->bridgeMenu());
+        TextView manageBridge=StudioUi.text(this,"Bridge",14,StudioUi.WHITE,true);
+        manageBridge.setGravity(Gravity.CENTER);
+        manageBridge.setBackground(StudioUi.clickable(this,StudioUi.CARD,18));
+        manageBridge.setOnClickListener(v->bridgeMenu());
         LinearLayout.LayoutParams bridgeLp=new LinearLayout.LayoutParams(dp(74),dp(42));
-        bridgeLp.setMarginEnd(dp(6));header.addView(bridgeButton,bridgeLp);
+        bridgeLp.setMarginEnd(dp(6));header.addView(manageBridge,bridgeLp);
         android.widget.FrameLayout gear=new android.widget.FrameLayout(this);
         gear.setBackground(StudioUi.clickable(this,StudioUi.CARD,20));
         gear.addView(new StudioUi.Icon(this,"gear",StudioUi.PURPLE),new android.widget.FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER));
         gear.setContentDescription(I18n.t(this,"Настройки"));gear.setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
         header.addView(gear,new LinearLayout.LayoutParams(dp(42),dp(42)));root.addView(header);
-        TextView guide=StudioUi.text(this,I18n.t(this,"Сделай 3–6 фото: анфас, поворот влево и вправо, оба профиля и ещё один удобный ракурс. Нейтральное выражение, ровный свет, без фильтров. Не меняй расстояние до камеры слишком сильно."),12,StudioUi.MUTED,false);
+        guide=StudioUi.text(this,I18n.t(this,"Сделай 3–6 фото: анфас, поворот влево и вправо, оба профиля и ещё один удобный ракурс. Нейтральное выражение, ровный свет, без фильтров. Не меняй расстояние до камеры слишком сильно."),12,StudioUi.MUTED,false);
+        photoGuide=guide.getText().toString();
         guide.setPadding(dp(12),dp(9),dp(12),dp(9));guide.setBackground(StudioUi.round(StudioUi.CARD,13,this));root.addView(guide);
 
         android.widget.FrameLayout cameraCard=new android.widget.FrameLayout(this);
@@ -230,6 +263,11 @@ public class FaceStudioActivity extends AppCompatActivity {
         report.setPadding(dp(12),dp(10),dp(12),dp(10));report.setGravity(Gravity.TOP);
         ScrollView scroll=new ScrollView(this);scroll.setBackground(StudioUi.round(StudioUi.CARD,14,this));scroll.addView(report);
         LinearLayout.LayoutParams reportLp=new LinearLayout.LayoutParams(-1,0,.8f);reportLp.topMargin=dp(8);root.addView(scroll,reportLp);
+        bridgeButton=StudioUi.button(this,"Bridge",true);
+        bridgeButton.setOnClickListener(v->primaryBridge());
+        LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(-1,dp(48));
+        sendLp.topMargin=dp(8);root.addView(bridgeButton,sendLp);
+        refreshBridge();
         outer.addView(StudioUi.navigation(this,false,this::finish,null),new LinearLayout.LayoutParams(-1,dp(74)));
         setContentView(outer);StudioUi.insets(this,outer,0,0,0);
     }
@@ -290,7 +328,11 @@ public class FaceStudioActivity extends AppCompatActivity {
     }
 
     private void updatePhotoStatus(String prefix) {
-        if(bridgeCount!=capturedPhotos.size()||analyzing)bridgeValues=null;
+        if(bridgeCount!=capturedPhotos.size()||analyzing){
+            if(bridgeValues!=null)report.setText(label("Построй профиль заново для выбранных фотографий.","Build a new profile for these photos."));
+            bridgeValues=null;sent=false;failedTransfer=false;
+        }
+        refreshBridge();
         status.setText(prefix + " · " + I18n.t(this, "фото: ") + capturedPhotos.size() + "/6");
         analyzeButton.setEnabled(capturedPhotos.size() >= 3 && capturedPhotos.size() <= MAX_PHOTOS && !analyzing);
         captureButton.setEnabled(capturedPhotos.size() < MAX_PHOTOS && !analyzing);

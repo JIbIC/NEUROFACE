@@ -10,6 +10,20 @@ internal static class Smoke {
     internal static async Task Run(){
         string folder=Directory.CreateTempSubdirectory().FullName;
         try{
+            string root=Path.Combine(folder,"inZOI","Creations","MyAppearances");
+            for(int i=0;i<3;i++){
+                string dir=Directory.CreateDirectory(Path.Combine(root,"Test"+i)).FullName;
+                string path=Path.Combine(dir,"sample.dat");
+                File.WriteAllText(path,i.ToString());
+                File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddMinutes(i-5));
+            }
+            if(PresetSamples.Locate(folder)!=root)throw new Exception("Preset directory");
+            string zip=Path.Combine(folder,"test.zip");
+            PresetSamples.Save(root,PresetSamples.Recent(root),zip);
+            using(var archive=System.IO.Compression.ZipFile.OpenRead(zip)){
+                if(archive.Entries.Count!=2||archive.GetEntry("A/Test1/sample.dat")==null||archive.GetEntry("B/Test2/sample.dat")==null)
+                    throw new Exception("Incorrect sample archive");
+            }
             using var server=new Receiver(folder);
             server.Start();
             string token=server.Code().Split('|')[3];

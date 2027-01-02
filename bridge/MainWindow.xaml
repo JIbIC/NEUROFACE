@@ -46,15 +46,16 @@
        <DockPanel><TextBlock Style="{StaticResource Head}" Text="Профили лица"/><TextBlock x:Name="Count" Foreground="#CAA6FF" HorizontalAlignment="Right" VerticalAlignment="Center"/></DockPanel>
        <TextBlock x:Name="Last" Style="{StaticResource Hint}" Margin="0,8,0,14" MinHeight="42"/>
        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
-        <Button Background="{StaticResource Accent}" Content="Открыть папку" Click="ProfilesClick"/>
-        <Button Grid.Column="2" x:Name="ReportButton" Content="Посмотреть отчёт" Click="ReportClick"/>
+        <Button Content="Открыть папку" Click="ProfilesClick"/>
+        <Button Grid.Column="2" x:Name="ReportButton" Background="{StaticResource Accent}" Content="Посмотреть отчёт" Click="ReportClick"/>
        </Grid>
       </StackPanel>
      </Border>
      <Border Style="{StaticResource Card}" Margin="0,14,0,0">
       <StackPanel>
        <TextBlock Style="{StaticResource Head}" Text="Пресеты inZOI"/>
-       <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,14" Text="Сохраняйте копии экспортированных пресетов. Преобразование измерений в лицо ZOI пока недоступно."/>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,14" Text="Для сравнения сохраните два пресета одного ZOI, изменив только ширину носа. Импорт лица пока недоступен."/>
+       <Button x:Name="SamplesButton" Content="Собрать два пресета в ZIP" Click="SamplesClick" Margin="0,0,0,8"/>
        <WrapPanel><Button Content="Создать копию" Click="BackupClick" Margin="0,0,10,5"/><Button Content="Восстановить" Click="RestoreClick" Margin="0,0,0,5"/></WrapPanel>
       </StackPanel>
      </Border>

@@ -43,7 +43,10 @@ public partial class MainWindow:Window {
     public MainWindow(){
         InitializeComponent();
         server=new Receiver(Receiver.Root);
-        server.Received+=file=>Dispatcher.InvokeAsync(()=>{Refresh();if(file!="")tray.ShowBalloonTip(3000,"Face Studio","Профиль получен",Forms.ToolTipIcon.Info);});
+        server.Received+=file=>Dispatcher.InvokeAsync(()=>{Refresh();if(file!=""){
+            Instructions.Text="Профиль сохранён. Нажмите «Посмотреть отчёт» и используйте измерения при ручной настройке лица в inZOI.";
+            tray.ShowBalloonTip(4000,"Профиль получен","Откройте Bridge → Посмотреть отчёт",Forms.ToolTipIcon.Info);
+        }});
         server.Start();
         tray.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         tray.Text="inZOI Face Studio Bridge";
@@ -67,7 +70,7 @@ public partial class MainWindow:Window {
         State.Text=linked?"●  Телефон привязан":"●  Ожидание телефона";
         State.Foreground=new SolidColorBrush(linked?Color.FromRgb(117,235,194):Color.FromRgb(221,199,255));
         Address.Text=Receiver.Address()+"  ·  "+Receiver.Port;
-        Instructions.Text=linked?"После анализа нажмите «Отправить на ПК». Bridge сохранит отчёт и измерения в отдельный JSON.":"На телефоне откройте «Создание своего ZOI» → Bridge и отсканируйте код. Оба устройства должны быть в одной сети.";
+        Instructions.Text=linked?"На телефоне нажмите «Отправить на ПК» под результатами анализа.":"На телефоне откройте «Создание своего ZOI» → «Подключить ПК через Bridge» и отсканируйте код. Оба устройства должны быть в одной сети.";
         PairButton.Content=linked?"Отвязать телефон":"Обновить QR-код";
         Linked.Visibility=linked?Visibility.Visible:Visibility.Collapsed;
         Tile.Background=linked?(Brush)Resources["Accent"]:Brushes.White;
@@ -84,6 +87,7 @@ public partial class MainWindow:Window {
         Count.Text=files.Length.ToString();latest=files.FirstOrDefault()?.FullName;
         Last.Text=latest==null?"Здесь появятся измерения с телефона. Фотографии останутся на устройстве.":"Последний профиль  ·  "+files[0].LastWriteTime.ToString("dd.MM.yyyy   HH:mm")+"\n40 измерений и текст отчёта";
         ReportButton.IsEnabled=latest!=null;
+        if(linked&&latest!=null)Instructions.Text="Откройте «Посмотреть отчёт» для ручной настройки лица в inZOI. Новый профиль можно отправить с телефона под результатами анализа.";
     }
     void PairClick(object sender,RoutedEventArgs e){
         if(server.Paired&&MessageBox.Show("Отключить телефон? Сохранённые профили останутся.","Bridge",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
@@ -96,6 +100,31 @@ public partial class MainWindow:Window {
             var text=new System.Windows.Controls.TextBox{Text=doc.RootElement.GetProperty("report").GetString(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Auto,Background=Background,Foreground=Foreground,FontSize=15,Padding=new Thickness(25),BorderThickness=new Thickness(0)};
             new Window{Owner=this,Title="Профиль лица",Width=640,Height=580,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=text}.ShowDialog();
         }catch(Exception ex){MessageBox.Show(ex.Message);}
+    }
+    async void SamplesClick(object sender,RoutedEventArgs e){
+        SamplesButton.IsEnabled=false;
+        try{
+            var docs=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            string? path=PresetSamples.Locate(docs);
+            if(path==null){
+                var pick=new OpenFolderDialog{Title="Выберите MyAppearances с двумя пресетами ZOI",InitialDirectory=docs};
+                if(pick.ShowDialog(this)!=true)return;
+                path=pick.FolderName;
+            }
+            var pair=await System.Threading.Tasks.Task.Run(()=>PresetSamples.Recent(path));
+            string list=string.Join("\n",pair.Select((s,i)=>$"{(i==0?"A":"B")} · {s.Changed.ToLocalTime():dd.MM HH:mm:ss} · {s.Name} ({s.Files.Length} файлов)"));
+            if(MessageBox.Show(this,"Два последних пресета из "+path+"\n\n"+list+
+                "\n\nA — исходный ZOI, B — тот же ZOI с изменённой шириной носа. Проверьте время и названия. ZIP будет содержать файлы обеих папок, включая возможные миниатюры. Ничего не отправляется автоматически. Создать ZIP?",
+                "Образцы пресетов",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            var target=new SaveFileDialog{FileName="ZOI-samples-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".zip",Filter="ZIP|*.zip",InitialDirectory=docs,Title="Сохранить образцы отдельно"};
+            if(target.ShowDialog(this)!=true)return;
+            string file=target.FileName;
+            if(Path.GetFullPath(file).StartsWith(Path.TrimEndingDirectorySeparator(path)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Сохраните ZIP вне папки пресетов.");
+            await System.Threading.Tasks.Task.Run(()=>PresetSamples.Save(path,pair,file));
+            Process.Start(new ProcessStartInfo("explorer.exe","/select,\""+file+"\""){UseShellExecute=true});
+        }catch(Exception ex){MessageBox.Show(this,ex.Message,"Образцы пресетов");}
+        finally{SamplesButton.IsEnabled=true;}
     }
     void BackupClick(object sender,RoutedEventArgs e){
         try{
