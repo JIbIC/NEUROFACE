@@ -118,7 +118,7 @@ public partial class MainWindow:Window {
         try{
             connector.Install();
             connector.Publish(file);
-            ConnectorStatus.Text=file==null?"Файлы установлены. Отправьте профиль с телефона.":"Профиль подготовлен. Включите мод в inZOI и нажмите F8. Сверьте время профиля.";
+            ConnectorStatus.Text=file==null?"Файлы установлены. Отправьте профиль с телефона.":"Профиль подготовлен. Войдите в редактор персонажа и откройте Face Studio. Сверьте время профиля.";
         }catch(Exception ex){ConnectorStatus.Text="Ошибка Connector. "+ex.Message;}
     }
     void SyncClick(object sender,RoutedEventArgs e)=>SyncConnector(server.Paired?latest:null);

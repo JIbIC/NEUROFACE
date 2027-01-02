@@ -52,7 +52,7 @@
      <Border Style="{StaticResource Card}" Margin="0,14,0,0">
       <StackPanel>
        <TextBlock Style="{StaticResource Head}" Text="Face Studio Connector"/>
-       <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,8" Text="Тестовая версия · Откройте копию персонажа. F8 → Применить. Сохраните результат в игре."/>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,8" Text="Тестовая версия · Откройте копию персонажа. Face Studio → Применить. Сохраните результат в игре."/>
        <TextBlock x:Name="ConnectorStatus" Style="{StaticResource Hint}" Margin="0,0,0,12"/>
        <Button Content="Обновить файлы Connector" Click="SyncClick" Background="{StaticResource Accent}"/>
       </StackPanel>

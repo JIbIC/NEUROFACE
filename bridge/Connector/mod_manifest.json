@@ -1,5 +1,5 @@
 {
   "mod_id": "FaceStudioConnector", "name": "Face Studio Connector",
-  "version": "2.3.0", "author": "Face Studio Community",
+  "version": "2.3.1", "author": "Face Studio Community",
   "description": "Experimental local face profile importer for Character Studio"
 }

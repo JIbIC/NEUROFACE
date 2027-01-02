@@ -52,6 +52,8 @@ test("F8 panel applies and reverts a profile via the SDK",async()=>{
     const vm=require("node:vm"), fs=require("node:fs");
     const dir=__dirname+"/../bridge/Connector/ui/FaceStudio/";
     const trigger=JSON.parse(fs.readFileSync(dir+"uimod_manifest.json")).triggers[0];
+    const triggers=JSON.parse(fs.readFileSync(dir+"uimod_manifest.json")).triggers;
+    assert.ok(triggers.some(t=>t.type==="game_mode" && t.mode==="CharacterCustomize" && t.id));
     assert.equal(trigger.key,"F8");
     assert.ok(trigger.id);
     const elements={};
@@ -62,6 +64,7 @@ test("F8 panel applies and reverts a profile via the SDK",async()=>{
         document:{getElementById:id=>elements[id]},
         window:{studioProfile:{values,time:"11:22"}},
         inzoi:{
+            view:{hover:()=>{}},
             trigger:{onActivated:f=>{open=f;}},
             data:{query:async()=>({entity_id:18})},
             cli:{execute:async(_,args)=>{
@@ -72,6 +75,15 @@ test("F8 panel applies and reverts a profile via the SDK",async()=>{
         }
     });
     for(const file of ["fit.js","app.js"])vm.runInContext(fs.readFileSync(dir+file,"utf8"),context);
+    assert.equal(elements.panel.style.display,"block");
+    elements.close.onclick();
+    assert.equal(elements.launcher.style.display,"block");
+    elements.launcher.onclick();
+    assert.equal(elements.panel.style.display,"block");
+    elements.close.onclick();
+    open(triggers.find(t=>t.type==="game_mode"));
+    assert.equal(elements.panel.style.display,"block");
+    elements.close.onclick();
     open(trigger);
     assert.equal(elements.panel.style.display,"block");
     assert.match(elements.info.textContent,/11:22/);
@@ -81,4 +93,25 @@ test("F8 panel applies and reverts a profile via the SDK",async()=>{
     await elements.undo.onclick();
     assert.equal(value,.3);
     assert.equal(elements.undo.disabled,true);
+});
+test("visible before any key event, recovers when the SDK arrives late",()=>{
+    const vm=require("node:vm"), fs=require("node:fs");
+    const dir=__dirname+"/../bridge/Connector/ui/FaceStudio/";
+    const html=fs.readFileSync(dir+"index.html","utf8");
+    assert.match(html,/<section id="panel">/);
+    const elements={};
+    for(const [,id] of html.matchAll(/id="(\w+)"/g))elements[id]={style:{}};
+    let retry;
+    const context=vm.createContext({
+        document:{getElementById:id=>elements[id]},
+        window:{studioProfile:{values,time:"11:22"}},
+        setTimeout:f=>{retry=f;}
+    });
+    for(const file of ["fit.js","app.js"])vm.runInContext(fs.readFileSync(dir+file,"utf8"),context);
+    assert.equal(elements.panel.style.display,"block");
+    assert.match(elements.info.textContent,/SDK/);
+    context.inzoi={view:{},cli:{},data:{}};
+    retry();
+    assert.match(elements.info.textContent,/11:22/);
+    assert.equal(elements.apply.disabled,false);
 });

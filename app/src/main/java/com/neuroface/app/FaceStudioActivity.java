@@ -52,7 +52,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             !ready?label("Bridge  ·  ПК привязан","Bridge  ·  PC paired"):
             sent?label("Отправить ещё раз","Send again"):label("Отправить на ПК","Send to PC"));
         guide.setText(failedTransfer?label("Проверь Bridge и общую сеть. Для смены ПК нажми Bridge вверху.","Check Bridge and your local network. Tap Bridge above to change PC."):
-            sent?label("Профиль на ПК. Проверь статус Connector в Bridge. В игре нажми F8 и выбери «Применить».","Profile sent. Check Connector in Bridge. In game press F8 and choose Apply."):
+            sent?label("Профиль на ПК. Проверь статус Connector в Bridge. В редакторе открой Face Studio и выбери «Применить».","Profile sent. Check Connector in Bridge. Open Face Studio in the editor and choose Apply."):
             ready?label("Bridge передаст точки лица, 40 измерений и отчёт. Фотографии останутся на телефоне.","Bridge sends facial landmarks, 40 measurements and a report. Photos stay on your phone."):photoGuide);
     }
     private void primaryBridge(){

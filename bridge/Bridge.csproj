@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>FaceStudioBridge</AssemblyName>
     <ApplicationIcon>studio.ico</ApplicationIcon>
-    <Version>2.3.0</Version>
+    <Version>2.3.1</Version>
     <Product>inZOI Face Studio Bridge</Product>
     <Company>inZOI Face Studio Community</Company>
   </PropertyGroup>

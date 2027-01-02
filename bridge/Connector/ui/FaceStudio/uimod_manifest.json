@@ -1,5 +1,22 @@
 {
-  "name": "Face Studio Connector", "entry": "index.html",
-  "display": {"width": 1920, "height": 1080, "transparent": true, "input_policy": "overlay"},
-  "triggers": [{"id":"studio.capture.open","type":"keybind","key":"F8"}]
+  "name": "Face Studio Connector",
+  "entry": "index.html",
+  "display": {
+    "width": 1920,
+    "height": 1080,
+    "transparent": true,
+    "input_policy": "overlay"
+  },
+  "triggers": [
+    {
+      "id": "studio.capture.open",
+      "type": "keybind",
+      "key": "F8"
+    },
+    {
+      "id": "studio.capture.editor",
+      "type": "game_mode",
+      "mode": "CharacterCustomize"
+    }
+  ]
 }
