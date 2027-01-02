@@ -41,7 +41,8 @@ public final class I18n {
     private static final java.util.Map<String,String[]> TRANSLATIONS=new java.util.HashMap<>();
     static {
         add("Главная","Home","首页","Start","Accueil","Inicio","ホーム","홈");
-        add("Отчёт","Report","报告","Bericht","Rapport","Informe","レポート","보고서");
+        add("Создание своего ZOI","Create your ZOI","创建自己的 ZOI","Eigenen ZOI erstellen","Créer son ZOI","Crear tu ZOI","自分のZOIを作成","나만의 ZOI 만들기");
+        add("Качество анализа и фото","Analysis & photo quality","分析和照片质量","Analyse- und Fotoqualität","Qualité d’analyse et photo","Calidad de análisis y fotos","解析と写真の品質","분석 및 사진 품질");
         add("Настройки","Settings","设置","Einstellungen","Paramètres","Ajustes","設定","설정");
         add("Назад","Back","返回","Zurück","Retour","Atrás","戻る","뒤로");
         add("Начать сканирование","Start scanning","开始扫描","Scan starten","Lancer le scan","Iniciar escaneo","スキャン開始","스캔 시작");
@@ -51,7 +52,7 @@ public final class I18n {
         add("Видео","Video","视频","Video","Vidéo","Vídeo","動画","비디오");
         add("Качество","Quality","质量","Qualität","Qualité","Calidad","品質","품질");
         add("Источник","Source","来源","Quelle","Source","Fuente","入力元","소스");
-        add("Настройки видео применяются при возврате на главный экран. FPS зависит от скорости распознавания.","Video settings apply when you return home. FPS depends on recognition speed.","返回首页时应用视频设置。帧率取决于识别速度。","Videoeinstellungen gelten bei Rückkehr zum Start. Die FPS hängen von der Erkennung ab.","Les réglages vidéo s’appliquent au retour à l’accueil. Les FPS dépendent de la reconnaissance.","Los ajustes de vídeo se aplican al volver al inicio. Los FPS dependen del reconocimiento.","ホームに戻ると動画設定が適用されます。FPSは認識速度に依存します。","홈으로 돌아가면 비디오 설정이 적용됩니다. FPS는 인식 속도에 따라 달라집니다.");
+        add("После возврата камера покажет фактические разрешение и FPS. Качество влияет на детализацию анализа и сжатие фото.","Actual resolution and FPS appear on return. Quality controls analysis detail and JPEG compression.","返回后显示实际分辨率和帧率。质量控制分析细节和照片压缩。","Auflösung und FPS erscheinen bei Rückkehr. Qualität regelt Analyse und JPEG-Komprimierung.","Au retour, la résolution et les FPS réels apparaissent. La qualité règle l’analyse et la compression JPEG.","Al volver verás la resolución y los FPS reales. La calidad ajusta el análisis y la compresión JPEG.","戻ると実際の解像度とFPSが表示されます。品質は解析の精度と写真の圧縮率を調整します。","돌아가면 실제 해상도와 FPS가 표시됩니다. 품질은 분석 세부 수준과 사진 압축을 조절합니다.");
 
         add("inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO","inZOI FACE STUDIO");
         add("НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ТВОЕГО ZOI","UNOFFICIAL TOOL FOR YOUR ZOI","为你的 Zoi 打造的非官方工具","INOFFIZIELLES TOOL FÜR DEINEN ZOI","OUTIL NON OFFICIEL POUR TON ZOI","HERRAMIENTA NO OFICIAL PARA TU ZOI","あなたのZoiのための非公式ツール","나만의 Zoi를 위한 비공식 도구");

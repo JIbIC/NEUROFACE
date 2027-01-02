@@ -126,9 +126,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         cameraExecutor = Executors.newSingleThreadExecutor();
         buildUi();
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            bindCamera();
-        } else {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION);
         }
     }
@@ -144,7 +142,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         outer.addView(root,new LinearLayout.LayoutParams(-1,0,1));
 
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=StudioUi.text(this,I18n.t(this,"Отчёт"),24,StudioUi.WHITE,true);
+        TextView title=StudioUi.text(this,I18n.t(this,"Создание своего ZOI"),20,StudioUi.WHITE,true);
         header.addView(title,new LinearLayout.LayoutParams(0,dp(46),1));
         android.widget.FrameLayout gear=new android.widget.FrameLayout(this);
         gear.setBackground(StudioUi.clickable(this,StudioUi.CARD,20));
@@ -190,25 +188,52 @@ public class FaceStudioActivity extends AppCompatActivity {
         else status.setText(I18n.t(this, "Для Face Studio нужен доступ к камере"));
     }
 
+    private int cameraSession;
+    private ProcessCameraProvider provider;
+    private Preview preview;
+    private void releaseCamera(){
+        if(provider!=null&&preview!=null)provider.unbind(preview);
+        if(provider!=null&&imageCapture!=null)provider.unbind(imageCapture);
+        preview=null;imageCapture=null;
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)bindCamera();
+    }
+    @Override protected void onPause(){
+        cameraSession++;releaseCamera();super.onPause();
+    }
     private void bindCamera() {
-        ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
-        future.addListener(() -> {
-            try {
-                ProcessCameraProvider provider = future.get();
-                Preview preview = new Preview.Builder().build();
-                preview.setSurfaceProvider(previewView.getSurfaceProvider());
-                imageCapture = new ImageCapture.Builder()
-                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                        .setTargetResolution(new Size(1280,720))
-                        .build();
-                if (previewView.getDisplay() != null) imageCapture.setTargetRotation(previewView.getDisplay().getRotation());
-                provider.unbindAll();
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, imageCapture);
-                updatePhotoStatus("Камера готова");
-            } catch (Exception e) {
-                status.setText(I18n.t(this, "Ошибка камеры: ") + e.getMessage());
+        int id=++cameraSession;
+        releaseCamera();
+        ListenableFuture<ProcessCameraProvider> future=ProcessCameraProvider.getInstance(this);
+        future.addListener(()->{
+            if(id!=cameraSession||isDestroyed())return;
+            try{
+                provider=future.get();
+                CameraSettings config=new CameraSettings(this);
+                try{startCamera(id,config,false);}
+                catch(IllegalArgumentException unsupported){releaseCamera();startCamera(id,config,true);}
+                if(!analyzing)updatePhotoStatus(I18n.t(this,"Камера готова"));
+            }catch(Exception e){
+                releaseCamera();status.setText(I18n.t(this,"Ошибка камеры: ")+e.getMessage());
             }
-        }, ContextCompat.getMainExecutor(this));
+        },ContextCompat.getMainExecutor(this));
+    }
+    private void startCamera(int id,CameraSettings config,boolean fallback){
+        int rotation=getWindowManager().getDefaultDisplay().getRotation();
+        long until=android.os.SystemClock.elapsedRealtime()+5000;
+        preview=config.preview(rotation,fps->{
+            if(android.os.SystemClock.elapsedRealtime()>until)return;
+            runOnUiThread(()->{
+                if(id==cameraSession&&preview!=null&&!analyzing&&capturedPhotos.isEmpty())
+                    updatePhotoStatus(CameraSettings.stats(preview,fps));
+            });
+        },fallback);
+        preview.setSurfaceProvider(previewView.getSurfaceProvider());
+        imageCapture=new ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setTargetRotation(rotation).setTargetResolution(config.size).setJpegQuality(config.jpeg).build();
+        provider.bindToLifecycle(this,config.selector(),preview,imageCapture);
     }
 
     private void updatePhotoStatus(String prefix) {

@@ -61,7 +61,7 @@ final class StudioUi {
     static LinearLayout navigation(Context c,boolean home,Runnable openHome,Runnable openReport){
         LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER);row.setBackgroundColor(NAV);
         addTab(row,"home",I18n.t(c,"Главная"),home,openHome);
-        addTab(row,"report",I18n.t(c,"Отчёт"),!home,openReport);
+        addTab(row,"report",I18n.t(c,"Создание своего ZOI"),!home,openReport);
         return row;
     }
     private static void addTab(LinearLayout row,String icon,String title,boolean selected,Runnable callback){
@@ -69,7 +69,7 @@ final class StudioUi {
         LinearLayout tab=new LinearLayout(c);tab.setOrientation(LinearLayout.VERTICAL);tab.setGravity(Gravity.CENTER);
         tab.setBackground(clickable(c,NAV,0));
         Icon image=new Icon(c,icon,color);tab.addView(image,new LinearLayout.LayoutParams(dp(c,28),dp(c,28)));
-        TextView text=text(c,title,13,color,selected);text.setGravity(Gravity.CENTER);
+        TextView text=text(c,title,13,color,selected);text.setMaxLines(2);text.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(c,4);tab.addView(text,p);
         tab.setContentDescription(title);tab.setSelected(selected);tab.setOnClickListener(v->{if(callback!=null)callback.run();});
         row.addView(tab,new LinearLayout.LayoutParams(0,-1,1));

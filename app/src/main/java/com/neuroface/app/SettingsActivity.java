@@ -62,16 +62,16 @@ public class SettingsActivity extends AppCompatActivity {
         LinearLayout videoTitle=row(video,"video",false,48);videoTitle.setClickable(false);
         videoTitle.addView(StudioUi.text(this,t("Видео"),18,StudioUi.WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
         divider(video);
-        option(video,"star",t("Качество"),"quality",new String[]{t("Экономное"),t("Сбалансированное"),t("Высокое")},new String[]{"low","balanced","high"},"high",false);
+        option(video,"star",t("Качество анализа и фото"),"quality",new String[]{t("Экономное"),t("Сбалансированное"),t("Высокое")},new String[]{"low","balanced","high"},"high",false);
         divider(video);
         option(video,"speed",t("Частота кадров"),"fps",new String[]{"15 FPS","24 FPS","30 FPS","60 FPS"},new String[]{"15","24","30","60"},"30",true);
         divider(video);
-        option(video,"screen",t("Разрешение"),"resolution",new String[]{"640 × 480","720 × 720","1280 × 720","1920 × 1080"},new String[]{"640x480","720x720","1280x720","1920x1080"},"640x480",false);
+        option(video,"screen",t("Разрешение"),"resolution",new String[]{"640 × 480","720 × 720","1280 × 720","1920 × 1080"},new String[]{"640x480","720x720","1280x720","1920x1080"},"1280x720",false);
         divider(video);
         option(video,"camera",t("Источник"),"camera",new String[]{t("Фронтальная камера"),t("Основная камера")},new String[]{"front","back"},"front",false);
 
         LinearLayout note=card(0);LinearLayout noteRow=row(note,"info",true,0);noteRow.setClickable(false);
-        TextView noteText=StudioUi.text(this,t("Настройки видео применяются при возврате на главный экран. FPS зависит от скорости распознавания."),13,0xffd9c6f5,false);
+        TextView noteText=StudioUi.text(this,t("После возврата камера покажет фактические разрешение и FPS. Качество влияет на детализацию анализа и сжатие фото."),13,0xffd9c6f5,false);
         noteText.setPadding(0,dp(11),0,dp(11));noteRow.addView(noteText,new LinearLayout.LayoutParams(0,-2,1));
         setContentView(outer);StudioUi.insets(this,outer,0,0,0);
     }

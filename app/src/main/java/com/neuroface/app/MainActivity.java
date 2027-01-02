@@ -13,7 +13,8 @@ import android.view.View;
 import android.widget.*;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.camera.core.CameraSelector;
+import androidx.camera.core.*;
+import androidx.camera.view.PreviewView;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
 import androidx.camera.lifecycle.ProcessCameraProvider;
@@ -40,13 +41,22 @@ public class MainActivity extends AppCompatActivity {
     private FaceLandmarker landmarker; // All model operations run on the camera executor.
     private ProcessCameraProvider provider;
     private ImageAnalysis analysis;
+    private Preview preview;
+    private PreviewView viewfinder;
+    private TextView metrics;
+    private void unbind(){
+        if(analysis!=null)analysis.clearAnalyzer();
+        if(provider!=null&&analysis!=null)provider.unbind(analysis);
+        if(provider!=null&&preview!=null)provider.unbind(preview);
+        analysis=null;preview=null;
+    }
     private ExecutorService cameraExecutor,networkExecutor;
     private volatile boolean streaming,active,destroyed;
     private volatile int generation;
     private volatile String targetIp="192.168.0.36";
     private volatile int targetPort=11111;
     private volatile int streamGeneration;
-    private long lastTimestamp,lastFrameTime;
+    private long lastTimestamp;
     private boolean ready;
     private String uiLanguage;
 
@@ -67,6 +77,10 @@ public class MainActivity extends AppCompatActivity {
         root.setBackgroundColor(StudioUi.NAV);
         FrameLayout scene=new FrameLayout(this);
         scene.setBackground(StudioUi.gradient(this,0xff101127,0xff9670f0,0));
+        viewfinder=new PreviewView(this);
+        viewfinder.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
+        viewfinder.setScaleType(PreviewView.ScaleType.FILL_CENTER);
+        scene.addView(viewfinder,new FrameLayout.LayoutParams(-1,-1));
         surface=new FaceLandmarkOverlay(this);
         scene.addView(surface,new FrameLayout.LayoutParams(-1,-1));
 
@@ -101,6 +115,11 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(52),dp(52));gp.leftMargin=dp(8);header.addView(gear,gp);
         scene.addView(header,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
 
+        metrics=StudioUi.text(this,"",12,StudioUi.WHITE,false);
+        metrics.setPadding(dp(9),dp(4),dp(9),dp(4));
+        metrics.setBackground(StudioUi.round(0xb01b172e,12,this));metrics.setVisibility(View.GONE);
+        FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        mp.topMargin=dp(114);scene.addView(metrics,mp);
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);
         bottom.setGravity(Gravity.CENTER_HORIZONTAL);bottom.setPadding(dp(30),0,dp(30),dp(22));
         status=StudioUi.text(this,t("Инициализация камеры…"),12,StudioUi.WHITE,false);
@@ -134,7 +153,7 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onPause(){
         active=false;streaming=false;streamGeneration++;ready=false;generation++;
         surface.reset(generation);updateScan();
-        if(provider!=null&&analysis!=null){analysis.clearAnalyzer();provider.unbind(analysis);analysis=null;}
+        unbind();
         super.onPause();
     }
     private boolean hasCameraPermission(){return ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;}
@@ -150,77 +169,85 @@ public class MainActivity extends AppCompatActivity {
     private void configureCamera(){
         final int g=++generation;surface.reset(g);ready=false;streaming=false;streamGeneration++;updateScan();
         showStatus(t("Инициализация камеры…"));
-        if(provider!=null&&analysis!=null){analysis.clearAnalyzer();provider.unbind(analysis);analysis=null;}
-        SharedPreferences prefs=getSharedPreferences("settings",MODE_PRIVATE);
-        String quality=prefs.getString("quality","high");
-        final boolean mirror=!"back".equals(prefs.getString("camera","front"));
-        final boolean show=prefs.getBoolean("show_points",true);
-        final int fps=Math.max(1,prefs.getInt("fps",30));
-        String[] parts=prefs.getString("resolution","640x480").split("x");
-        int w=640,h=480;
-        try{w=Integer.parseInt(parts[0]);h=Integer.parseInt(parts[1]);}catch(Exception ignored){}
-        final Size resolution=new Size(w,h);
+        unbind();
+        CameraSettings config=new CameraSettings(this);
+        metrics.setVisibility(View.GONE);
+        viewfinder.post(()->{if(current(g))bindCamera(g,config);});
         cameraExecutor.execute(()->{
             if(!current(g))return;
             try{
                 if(landmarker!=null){landmarker.close();landmarker=null;}
-                float confidence="low".equals(quality)?0.45f:("balanced".equals(quality)?0.60f:0.75f);
+                float confidence=.55f;
                 landmarker=FaceLandmarker.createFromOptions(this,FaceLandmarker.FaceLandmarkerOptions.builder()
                     .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL).build())
                     .setMinFaceDetectionConfidence(confidence).setMinFacePresenceConfidence(confidence).setMinTrackingConfidence(confidence)
                     .setRunningMode(RunningMode.VIDEO).setNumFaces(1).setOutputFaceBlendshapes(true)
-                    .setOutputFacialTransformationMatrixes(true).build());
-                lastTimestamp=0;lastFrameTime=0;frameReady=false;
-                runOnUiThread(()->{if(current(g))bindCamera(g,resolution,mirror,show,fps);});
+                    .build());
+                lastTimestamp=0;frameReady=false;
+                runOnUiThread(()->{if(current(g)&&analysis!=null)enableTracking();});
             }catch(Exception e){runOnUiThread(()->{if(current(g))showStatus(t("Ошибка запуска: ")+e.getMessage());});}
         });
     }
-    private void bindCamera(int g,Size resolution,boolean mirror,boolean show,int fps){
+    private void enableTracking(){
+        ready=true;updateScan();if(!streaming)status.setVisibility(View.GONE);
+    }
+    private void bindCamera(int g,CameraSettings config){
         ListenableFuture<ProcessCameraProvider> future=ProcessCameraProvider.getInstance(this);
         future.addListener(()->{
             if(!current(g))return;
+            if(viewfinder.getViewPort()==null){viewfinder.postDelayed(()->{if(current(g))bindCamera(g,config);},50);return;}
             try{
                 provider=future.get();
-                ImageAnalysis.Builder builder=new ImageAnalysis.Builder().setTargetResolution(resolution)
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888);
-                if(surface.getDisplay()!=null)builder.setTargetRotation(surface.getDisplay().getRotation());
-                analysis=builder.build();analysis.setAnalyzer(cameraExecutor,image->analyzeFrame(image,g,mirror,show,fps));
-                provider.bindToLifecycle(this,mirror?CameraSelector.DEFAULT_FRONT_CAMERA:CameraSelector.DEFAULT_BACK_CAMERA,analysis);
-            }catch(Exception e){showStatus(t("Ошибка камеры: ")+e.getMessage());}
+                try{startPreview(g,config,false);}
+                catch(IllegalArgumentException unsupported){unbind();startPreview(g,config,true);}
+                cameraExecutor.execute(()->{if(current(g)&&landmarker!=null)runOnUiThread(()->{if(current(g))enableTracking();});});
+            }catch(Exception e){unbind();showStatus(t("Ошибка камеры: ")+e.getMessage());}
         },ContextCompat.getMainExecutor(this));
     }
+    private void startPreview(int g,CameraSettings config,boolean fallback){
+        int rotation=viewfinder.getDisplay().getRotation();
+        long until=SystemClock.elapsedRealtime()+5500;
+        preview=config.preview(rotation,fps->{
+            if(!current(g)||SystemClock.elapsedRealtime()>until)return;
+            runOnUiThread(()->{if(current(g)&&preview!=null){
+                metrics.setText(CameraSettings.stats(preview,fps));metrics.setVisibility(View.VISIBLE);
+            }});
+        },fallback);
+        metrics.postDelayed(()->{if(current(g))metrics.setVisibility(View.GONE);},5600);
+        preview.setSurfaceProvider(viewfinder.getSurfaceProvider());
+        analysis=new ImageAnalysis.Builder().setTargetRotation(rotation)
+            .setTargetResolution(config.analysisSize).setOutputImageRotationEnabled(true)
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build();
+        analysis.setAnalyzer(cameraExecutor,image->analyzeFrame(image,g,config));
+        UseCaseGroup group=new UseCaseGroup.Builder().setViewPort(viewfinder.getViewPort())
+            .addUseCase(preview).addUseCase(analysis).build();
+        provider.bindToLifecycle(this,config.selector(),group);
+    }
     private boolean frameReady;
-    private void analyzeFrame(ImageProxy image,int g,boolean mirror,boolean show,int fps){
-        Bitmap upright=null;
+    private void analyzeFrame(ImageProxy image,int g,CameraSettings config){
         try{
-            if(!current(g)||landmarker==null)return;
+            if(!current(g)||landmarker==null||(!config.points&&!streaming))return;
             long time=SystemClock.elapsedRealtime();
-            if(lastFrameTime>0&&time-lastFrameTime<1000L/fps)return;
-            lastFrameTime=time;
-            final long timestamp=Math.max(time,lastTimestamp+1);lastTimestamp=timestamp;
-            Bitmap raw=image.toBitmap();
-            int rotation=image.getImageInfo().getRotationDegrees();
-            if(rotation!=0){Matrix matrix=new Matrix();matrix.postRotate(rotation);upright=Bitmap.createBitmap(raw,0,0,raw.getWidth(),raw.getHeight(),matrix,true);if(upright!=raw)raw.recycle();}
-            else upright=raw;
-            // The input is an unmirrored, upright copy of exactly the bitmap that will be shown.
-            // Scaling preserves its full aspect ratio; no independent PreviewView crop or rotation.
-            float scale=Math.min(1f,960f/Math.max(upright.getWidth(),upright.getHeight()));
-            Bitmap model=Bitmap.createScaledBitmap(upright,Math.max(1,Math.round(upright.getWidth()*scale)),Math.max(1,Math.round(upright.getHeight()*scale)),true);
-            if(model==upright)model=upright.copy(Bitmap.Config.ARGB_8888,false);
+            long timestamp=Math.max(time,lastTimestamp+1);lastTimestamp=timestamp;
+            int w=image.getWidth(),h=image.getHeight();
+            Rect crop=new Rect(image.getCropRect());
+            MPImage input=new BitmapImageBuilder(image.toBitmap()).build();
             FaceLandmarkerResult result;
-            MPImage input=new BitmapImageBuilder(model).build();
             try{result=landmarker.detectForVideo(input,timestamp);}finally{input.close();}
             if(!current(g))return;
-            surface.publish(g,upright,result.faceLandmarks().isEmpty()?null:result.faceLandmarks().get(0),show,mirror);
-            upright=null; // ownership stays with the immutable displayed frame
-            if(!frameReady){
-                frameReady=true;runOnUiThread(()->{if(current(g)){ready=true;updateScan();if(!streaming)status.setVisibility(View.GONE);}});
+            if(config.points)runOnUiThread(()->{
+                if(current(g))surface.publish(g,w,h,crop,result.faceLandmarks().isEmpty()?null:result.faceLandmarks().get(0),config.front,time);
+            });
+            if(!frameReady){frameReady=true;runOnUiThread(()->{if(current(g))enableTracking();});}
+            if(streaming){
+                int session=streamGeneration;
+                networkExecutor.execute(()->{if(streaming&&session==streamGeneration)sendFaceResult(result,System.currentTimeMillis());});
             }
-            if(streaming)sendFaceResult(result,System.currentTimeMillis());
         }catch(Exception e){
-            if(current(g)){frameReady=false;surface.clearIfCurrent(g);runOnUiThread(()->{if(current(g)){ready=false;streaming=false;streamGeneration++;updateScan();showStatus(t("Ошибка кадра: ")+e.getMessage());}});}
-        }finally{if(upright!=null)upright.recycle();image.close();}
+            frameReady=false;
+            runOnUiThread(()->{if(current(g)){surface.reset(g);streaming=false;streamGeneration++;updateScan();showStatus(t("Ошибка кадра: ")+e.getMessage());}});
+        }finally{image.close();}
     }
     private void sendFaceResult(FaceLandmarkerResult result,long timestamp){
         if(!streaming)return;
@@ -281,18 +308,18 @@ public class MainActivity extends AppCompatActivity {
     private void sendUdp(String data){
         final int session=streamGeneration,port=targetPort;final String host=targetIp;
         if(networkExecutor.isShutdown())return;
-        networkExecutor.execute(()->{
+        {
             if(!streaming||session!=streamGeneration)return;
             try(DatagramSocket socket=new DatagramSocket()){
                 byte[] bytes=data.getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 InetAddress address=InetAddress.getByName(host);
                 if(streaming&&session==streamGeneration)socket.send(new DatagramPacket(bytes,bytes.length,address,port));
             }catch(Exception e){runOnUiThread(()->{if(streaming&&session==streamGeneration)showStatus(t("Сеть: ")+e.getMessage());});}
-        });
+        }
     }
     @Override protected void onDestroy(){
         destroyed=true;active=false;streaming=false;generation++;surface.reset(generation);
-        if(provider!=null&&analysis!=null){analysis.clearAnalyzer();provider.unbind(analysis);}
+        unbind();
         cameraExecutor.execute(()->{if(landmarker!=null){landmarker.close();landmarker=null;}});
         cameraExecutor.shutdown();networkExecutor.shutdownNow();super.onDestroy();
     }

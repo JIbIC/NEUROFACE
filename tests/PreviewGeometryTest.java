@@ -11,6 +11,10 @@ public class PreviewGeometryTest {
         near(landscape.x(.5f),180);near(landscape.y(.5f),320);
         PreviewGeometry tablet=new PreviewGeometry(720,1280,800,400,false);
         near(tablet.x(0),0);near(tablet.x(1),800);near(tablet.y(.5f),200);
+        PreviewGeometry crop=new PreviewGeometry(600,800,50,100,300,600,360,720,false);
+        near(crop.x(50f/600),0);near(crop.x(350f/600),360);near(crop.y(.125f),0);
+        PreviewGeometry selfie=new PreviewGeometry(600,800,50,100,300,600,360,720,true);
+        near(selfie.x(50f/600),360);near(selfie.x(350f/600),0);near(selfie.y(.875f),720);
         System.out.println("Preview geometry: center crop and mirrored cases passed");
     }
 }
