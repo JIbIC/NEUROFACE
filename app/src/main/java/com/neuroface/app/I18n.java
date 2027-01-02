@@ -40,6 +40,15 @@ public final class I18n {
     }
     private static final java.util.Map<String,String[]> TRANSLATIONS=new java.util.HashMap<>();
     static {
+        add("Автообновление","Auto-update","自动更新","Auto-Update","Mise à jour auto","Actualización automática","自動更新","자동 업데이트");
+        add("Безлимитная сеть","Unmetered network","不限流量网络","Unbegrenztes Netz","Réseau illimité","Red sin límite","従量制以外","무제한 네트워크");
+        add("Только проверка","Check only","仅检查","Nur prüfen","Vérifier seulement","Solo comprobar","確認のみ","확인만");
+        add("Выкл.","Off","关闭","Aus","Désactivé","Desactivado","オフ","끄기");
+        add("Загрузка…","Downloading…","下载中…","Download…","Téléchargement…","Descargando…","ダウンロード中…","다운로드 중…");
+        add("Установить","Install","安装","Installieren","Installer","Instalar","インストール","설치");
+        add("Другая подпись APK. Обновление поверх этой версии невозможно.","Different APK signature. Cannot update in place.","签名不同，无法覆盖安装。","Andere APK-Signatur. Update nicht möglich.","Signature différente. Mise à jour impossible.","Firma diferente. No se puede actualizar.","署名が異なるため更新できません。","서명이 달라 업데이트할 수 없습니다.");
+        add("Не удалось загрузить или проверить APK.","Could not download or verify APK.","无法下载或验证 APK。","APK-Download oder Prüfung fehlgeschlagen.","Téléchargement ou vérification impossible.","No se pudo descargar o verificar el APK.","APKの取得または検証に失敗しました。","APK 다운로드 또는 검증 실패");
+
         add("Проверить обновления","Check for updates","检查更新","Nach Updates suchen","Rechercher des mises à jour","Buscar actualizaciones","更新を確認","업데이트 확인");
         add("Обновления","Updates","更新","Updates","Mises à jour","Actualizaciones","更新","업데이트");
         add("Проверка…","Checking…","检查中…","Prüfen…","Recherche…","Buscando…","確認中…","확인 중…");

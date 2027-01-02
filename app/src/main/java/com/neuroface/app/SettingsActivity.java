@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class SettingsActivity extends AppCompatActivity {
     private final GithubUpdates updates=new GithubUpdates(this);
+    @Override protected void onPostResume(){super.onPostResume();updates.resume();}
     @Override protected void onDestroy(){updates.close();super.onDestroy();}
     private SharedPreferences prefs;
     private LinearLayout root;
@@ -80,6 +81,10 @@ public class SettingsActivity extends AppCompatActivity {
         catch(android.content.pm.PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
         TextView installed=setting(updateCard,"update",t("Проверить обновления"),version,true,()->{});
         ((View)installed.getParent()).setOnClickListener(v->updates.check(installed,version));
+        divider(updateCard);
+        option(updateCard,"update",t("Автообновление"),"auto_update",
+            new String[]{t("Безлимитная сеть"),t("Только проверка"),t("Выкл.")},
+            new String[]{"wifi","check","off"},"wifi",false);
         LinearLayout note=card(0);LinearLayout noteRow=row(note,"info",true,0);noteRow.setClickable(false);
         TextView noteText=StudioUi.text(this,t("После возврата камера покажет фактические разрешение и FPS. Качество влияет на детализацию анализа и сжатие фото."),13,0xffd9c6f5,false);
         noteText.setPadding(0,dp(11),0,dp(11));noteRow.addView(noteText,new LinearLayout.LayoutParams(0,-2,1));

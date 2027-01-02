@@ -28,7 +28,7 @@ final class LiveFace {
         // MediaPipe's column-major rotation, decomposed as Y-X-Z, angles in radians.
         if(m==null||m.length!=16)return;
         for(float v:m)if(!Float.isFinite(v))return;
-        channels[52]=(float)Math.atan2(m[8],m[10]);
+        channels[52]=-(float)Math.atan2(m[8],m[10]);
         channels[53]=(float)Math.atan2(m[9],Math.hypot(m[8],m[10]));
         channels[54]=(float)Math.atan2(m[1],m[5]);
     }

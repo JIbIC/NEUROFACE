@@ -33,6 +33,16 @@ import java.net.*;
 import java.util.concurrent.*;
 
 public class MainActivity extends AppCompatActivity {
+    private final GithubUpdates updates=new GithubUpdates(this);
+    private boolean checked;
+    @Override protected void onPostResume(){
+        super.onPostResume();
+        updates.resume();
+        if(!checked&&hasCameraPermission()){
+            checked=true;
+            getWindow().getDecorView().post(()->{if(active&&!streaming)updates.automatic();});
+        }
+    }
     private static final int CAMERA_PERMISSION=41;
     private static final String MODEL="face_landmarker.task";
     private FaceLandmarkOverlay surface;
@@ -356,7 +366,7 @@ public class MainActivity extends AppCompatActivity {
         }updateScan();
     }
     @Override protected void onDestroy(){
-        destroyed=true;active=false;stopStream();generation++;surface.reset(generation);
+        updates.close();destroyed=true;active=false;stopStream();generation++;surface.reset(generation);
         unbind();
         cameraExecutor.execute(()->{if(landmarker!=null){landmarker.close();landmarker=null;}});
         cameraExecutor.shutdown();networkExecutor.shutdownNow();super.onDestroy();
