@@ -26,7 +26,8 @@ public final class I18n {
         String[] tr=TRANSLATIONS.get(ru);
         if(tr==null) return ru;
         int i=0; for(;i<CODES.length;i++) if(CODES[i].equals(lang)) break;
-        int translationIndex = i - 1;\n        return translationIndex >= 0 && translationIndex < tr.length && tr[translationIndex] != null ? tr[translationIndex] : ru;
+        int translationIndex = i - 1;
+        return translationIndex >= 0 && translationIndex < tr.length && tr[translationIndex] != null ? tr[translationIndex] : ru;
     }
     public static void showPicker(Context c, TextView anchor, Runnable refresh) {
         PopupMenu menu=new PopupMenu(c,anchor);
