@@ -37,13 +37,13 @@ public class SettingsActivity extends AppCompatActivity {
         ip=edit("IP компьютера",prefs.getString("ip","192.168.0.36"),false);
         port=edit("Порт",String.valueOf(prefs.getInt("port",11111)),true);
         addSection("ВИДЕО");
-        quality=spinner(new String[]{"Экономное","Сбалансированное","Высокое"},new String[]{"low","balanced","high"},prefs.getString("quality","high"));
+        quality=spinner(new String[]{I18n.t(this,"Экономное"),I18n.t(this,"Сбалансированное"),I18n.t(this,"Высокое")},new String[]{"low","balanced","high"},prefs.getString("quality","high"));
         fps=spinner(new String[]{"15 FPS","24 FPS","30 FPS","60 FPS"},new String[]{"15","24","30","60"},String.valueOf(prefs.getInt("fps",30)));
         resolution=spinner(new String[]{"640 × 480","720 × 720","1280 × 720","1920 × 1080"},new String[]{"640x480","720x720","1280x720","1920x1080"},prefs.getString("resolution","640x480"));
-        camera=spinner(new String[]{"Фронтальная камера","Основная камера"},new String[]{"front","back"},prefs.getString("camera","front"));
+        camera=spinner(new String[]{I18n.t(this,"Фронтальная камера"),I18n.t(this,"Основная камера")},new String[]{"front","back"},prefs.getString("camera","front"));
         addSection("КАМЕРА И ОБРАБОТКА");
         addRow("Качество обработки",quality); addRow("Частота кадров",fps); addRow("Разрешение",resolution); addRow("Источник камеры",camera);
-        TextView note=label("Изменения параметров камеры применяются после возврата на главный экран. Доступные FPS и разрешения зависят от камеры устройства.",12,false);
+        TextView note=label(I18n.t(this,"Изменения параметров камеры применяются после возврата на главный экран. Доступные FPS и разрешения зависят от камеры устройства."),12,false);
         note.setTextColor(Color.rgb(166,158,190)); note.setPadding(0,dp(12),0,dp(12)); root.addView(note);
         Button save=new Button(this); save.setText("СОХРАНИТЬ"); save.setAllCaps(false);
         save.setTextColor(Color.WHITE); save.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(139,76,255)));
