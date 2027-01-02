@@ -83,7 +83,7 @@ public class MainActivity extends AppCompatActivity {
         root.setBackgroundColor(Color.rgb(12, 16, 27));
 
         TextView title = new TextView(this);
-        title.setText("inZOI FACE STUDIO");
+        title.setText(I18n.t(this, "inZOI FACE STUDIO"));
         title.setTextColor(Color.WHITE);
         title.setTextSize(22);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -92,12 +92,21 @@ public class MainActivity extends AppCompatActivity {
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ТВОЕГО ZOI");
+        subtitle.setText(I18n.t(this, "НЕОФИЦИАЛЬНЫЙ ИНСТРУМЕНТ ДЛЯ ТВОЕГО ZOI"));
         subtitle.setTextColor(Color.rgb(130, 155, 180));
         subtitle.setTextSize(10);
         subtitle.setGravity(Gravity.CENTER);
         subtitle.setPadding(0, 0, 0, dp(12));
         root.addView(subtitle, new LinearLayout.LayoutParams(-1, -2));
+
+        Button languageButton = new Button(this);
+        languageButton.setText("ЯЗЫК / LANGUAGE");
+        languageButton.setAllCaps(false);
+        languageButton.setTextSize(11);
+        languageButton.setOnClickListener(v -> I18n.showPicker(this, languageButton, this::recreate));
+        LinearLayout.LayoutParams languageParams = new LinearLayout.LayoutParams(-1, dp(40));
+        languageParams.bottomMargin = dp(8);
+        root.addView(languageButton, languageParams);
 
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
@@ -105,14 +114,14 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, dp(48));
         tabsParams.bottomMargin = dp(14);
         Button trackingTab = new Button(this);
-        trackingTab.setText("ОТСЛЕЖИВАНИЕ ЛИЦА");
+        trackingTab.setText(I18n.t(this, "ОТСЛЕЖИВАНИЕ ЛИЦА"));
         trackingTab.setAllCaps(false);
         trackingTab.setTextSize(11);
         trackingTab.setTextColor(Color.WHITE);
         trackingTab.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 150, 180)));
         tabs.addView(trackingTab, new LinearLayout.LayoutParams(0, -1, 1f));
         Button zoiTab = new Button(this);
-        zoiTab.setText("СОЗДАТЬ СВОЙ ZOI");
+        zoiTab.setText(I18n.t(this, "СОЗДАТЬ СВОЙ ZOI"));
         zoiTab.setAllCaps(false);
         zoiTab.setTextSize(11);
         zoiTab.setTextColor(Color.WHITE);
@@ -124,7 +133,7 @@ public class MainActivity extends AppCompatActivity {
         root.addView(tabs, tabsParams);
 
         TextView connectionLabel = new TextView(this);
-        connectionLabel.setText("ПОДКЛЮЧЕНИЕ К ПК");
+        connectionLabel.setText(I18n.t(this, "ПОДКЛЮЧЕНИЕ К ПК"));
         connectionLabel.setTextColor(Color.rgb(130, 155, 180));
         connectionLabel.setTextSize(11);
         connectionLabel.setLetterSpacing(0.08f);
@@ -138,8 +147,8 @@ public class MainActivity extends AppCompatActivity {
 
         ipInput = new EditText(this);
         ipInput.setSingleLine(true);
-        ipInput.setText("192.168.0.36");
-        ipInput.setHint("IP компьютера");
+        ipInput.setText(I18n.t(this, "192.168.0.36"));
+        ipInput.setHint(I18n.t(this, "IP компьютера"));
         ipInput.setTextColor(Color.WHITE);
         ipInput.setHintTextColor(Color.LTGRAY);
         ipInput.setTextSize(14);
@@ -152,8 +161,8 @@ public class MainActivity extends AppCompatActivity {
         portInput = new EditText(this);
         portInput.setSingleLine(true);
         portInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        portInput.setText("11111");
-        portInput.setHint("Порт");
+        portInput.setText(I18n.t(this, "11111"));
+        portInput.setHint(I18n.t(this, "Порт"));
         portInput.setTextColor(Color.WHITE);
         portInput.setHintTextColor(Color.LTGRAY);
         portInput.setTextSize(14);
@@ -172,14 +181,14 @@ public class MainActivity extends AppCompatActivity {
         root.addView(previewView, previewParams);
 
         startButton = new Button(this);
-        startButton.setText("НАЧАТЬ ОТСЛЕЖИВАНИЕ");
+        startButton.setText(I18n.t(this, "НАЧАТЬ ОТСЛЕЖИВАНИЕ"));
         startButton.setAllCaps(false);
         startButton.setTextSize(15);
         startButton.setOnClickListener(v -> toggleStreaming());
         root.addView(startButton, new LinearLayout.LayoutParams(-1, dp(52)));
 
         status = new TextView(this);
-        status.setText("Инициализация камеры…");
+        status.setText(I18n.t(this, "Инициализация камеры…"));
         status.setTextColor(Color.CYAN);
         status.setTextSize(12);
         status.setGravity(Gravity.CENTER);
@@ -198,7 +207,7 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == CAMERA_PERMISSION && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             initializeLandmarker();
         } else {
-            status.setText("Нужен доступ к фронтальной камере");
+            status.setText(I18n.t(this, "Нужен доступ к фронтальной камере"));
         }
     }
 
@@ -217,7 +226,7 @@ public class MainActivity extends AppCompatActivity {
                         .build();
                 landmarker = FaceLandmarker.createFromOptions(this, options);
                 runOnUiThread(() -> {
-                    status.setText("Камера готова. Укажи IP компьютера.");
+                    status.setText(I18n.t(this, "Камера готова. Укажи IP компьютера."));
                     bindCamera();
                 });
             } catch (Exception e) {
@@ -317,7 +326,7 @@ public class MainActivity extends AppCompatActivity {
             String ip = ipInput.getText().toString().trim();
             String port = portInput.getText().toString().trim();
             if (ip.isEmpty()) {
-                status.setText("Введи IP компьютера");
+                status.setText(I18n.t(this, "Введи IP компьютера"));
                 return;
             }
             try {
@@ -325,17 +334,17 @@ public class MainActivity extends AppCompatActivity {
                 if (parsedPort < 1 || parsedPort > 65535) throw new NumberFormatException();
                 targetPort = parsedPort;
             } catch (Exception e) {
-                status.setText("Неверный UDP-порт");
+                status.setText(I18n.t(this, "Неверный UDP-порт"));
                 return;
             }
             targetIp = ip;
             streaming = true;
-            startButton.setText("ОСТАНОВИТЬ");
+            startButton.setText(I18n.t(this, "ОСТАНОВИТЬ"));
             status.setText("Отправка данных на " + targetIp + ":" + targetPort);
         } else {
             streaming = false;
-            startButton.setText("НАЧАТЬ ОТСЛЕЖИВАНИЕ");
-            status.setText("Отслеживание остановлено");
+            startButton.setText(I18n.t(this, "НАЧАТЬ ОТСЛЕЖИВАНИЕ"));
+            status.setText(I18n.t(this, "Отслеживание остановлено"));
         }
     }
 
