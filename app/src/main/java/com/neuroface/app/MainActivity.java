@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.util.Size;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -123,7 +124,7 @@ public class MainActivity extends AppCompatActivity {
         trackingTab.setAllCaps(false);
         trackingTab.setTextSize(11);
         trackingTab.setTextColor(Color.WHITE);
-        trackingTab.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 150, 180)));
+        trackingTab.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(139, 76, 255)));
         tabs.addView(trackingTab, new LinearLayout.LayoutParams(0, -1, 1f));
         Button zoiTab = new Button(this);
         zoiTab.setText(I18n.t(this, "СОЗДАТЬ СВОЙ ZOI"));
@@ -159,7 +160,7 @@ public class MainActivity extends AppCompatActivity {
         ipInput.setHintTextColor(Color.LTGRAY);
         ipInput.setTextSize(14);
         ipInput.setPadding(dp(12), 0, dp(8), 0);
-        ipInput.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.CYAN));
+        ipInput.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(190, 135, 255)));
         LinearLayout.LayoutParams ipParams = new LinearLayout.LayoutParams(0, dp(52), 1f);
         ipParams.rightMargin = dp(10);
         connectionRow.addView(ipInput, ipParams);
