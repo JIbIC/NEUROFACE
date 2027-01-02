@@ -161,7 +161,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         subtitle.setPadding(0,dp(3),0,dp(8));
         root.addView(subtitle);
         Button languageButton = new Button(this);
-        languageButton.setText("ЯЗЫК / LANGUAGE");
+        languageButton.setText(I18n.t(this, "ЯЗЫК / LANGUAGE"));
         languageButton.setAllCaps(false);
         languageButton.setOnClickListener(v -> I18n.showPicker(this, languageButton, this::recreate));
         root.addView(languageButton, new LinearLayout.LayoutParams(-1, dp(38)));
@@ -243,13 +243,13 @@ public class FaceStudioActivity extends AppCompatActivity {
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, imageCapture);
                 updatePhotoStatus("Камера готова");
             } catch (Exception e) {
-                status.setText("Ошибка камеры: " + e.getMessage());
+                status.setText(I18n.t(this, "Ошибка камеры: ") + e.getMessage());
             }
         }, ContextCompat.getMainExecutor(this));
     }
 
     private void updatePhotoStatus(String prefix) {
-        status.setText(prefix + " · фото: " + capturedPhotos.size() + "/6");
+        status.setText(prefix + " · " + I18n.t(this, "фото: ") + capturedPhotos.size() + "/6");
         analyzeButton.setEnabled(capturedPhotos.size() >= 3 && capturedPhotos.size() <= MAX_PHOTOS && !analyzing);
         captureButton.setEnabled(capturedPhotos.size() < MAX_PHOTOS && !analyzing);
         galleryButton.setEnabled(capturedPhotos.size() < MAX_PHOTOS && !analyzing);
@@ -315,7 +315,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             @Override
             public void onError(@NonNull ImageCaptureException exception) {
                 runOnUiThread(() -> {
-                    status.setText("Ошибка фото: " + exception.getMessage());
+                    status.setText(I18n.t(this, "Ошибка фото: ") + exception.getMessage());
                     captureButton.setEnabled(true);
                 });
             }
@@ -383,7 +383,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             for (int i=0;i<variance.length;i++) variance[i] = Math.sqrt(variance[i]/measurements.size());
             String output = buildReport(avg,variance,measurements.size(),capturedPhotos.size(),failed);
             runOnUiThread(() -> {
-                status.setText("Профиль построен · распознано " + measurements.size() + "/" + capturedPhotos.size());
+                status.setText(I18n.t(this, "Профиль построен") + " · " + I18n.t(this, "Успешно распознано: ") + measurements.size() + "/" + capturedPhotos.size());
                 report.setText(output);
                 analyzing = false;
                 updatePhotoStatus("Анализ завершён");
@@ -451,7 +451,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             for (int i=GROUP_RANGES[g][0];i<GROUP_RANGES[g][1];i++) {
                 sb.append("• ").append(I18n.t(this, NAMES[i])).append(": ")
                   .append(String.format(Locale.US,"%.4f",avg[i]));
-                if (sd[i] > 0.025) sb.append("  (разброс ракурсов: ").append(String.format(Locale.US,"%.3f",sd[i])).append(")");
+                if (sd[i] > 0.025) sb.append("  (").append(I18n.t(this, "разброс ракурсов: ")).append(String.format(Locale.US,"%.3f",sd[i])).append(")");
                 sb.append("\n");
             }
             sb.append("\n");
