@@ -60,7 +60,7 @@ final class StudioUi {
     }
     static LinearLayout navigation(Context c,boolean home,Runnable openHome,Runnable openReport){
         LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER);row.setBackgroundColor(NAV);
-        addTab(row,"home",I18n.t(c,"Главная"),home,openHome);
+        addTab(row,"capture",I18n.t(c,"Захват мимики"),home,openHome);
         addTab(row,"portrait",I18n.t(c,"Создание своего ZOI"),!home,openReport);
         return row;
     }
@@ -83,7 +83,11 @@ final class StudioUi {
             super.onDraw(c);float size=Math.min(getWidth(),getHeight());c.save();c.translate((getWidth()-size)/2,(getHeight()-size)/2);c.scale(size/24,size/24);
             p.setColor(color);p.setStrokeWidth(1.8f);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
             switch(type){
-                case "home": fill(c,2,11,12,2,22,11,20,11,20,22,14.5f,22,14.5f,15,9.5f,15,9.5f,22,4,22,4,11);break;
+                case "capture":
+                    line(c,2,8,2,4,4,2,8,2);line(c,16,2,20,2,22,4,22,8);
+                    line(c,2,16,2,20,4,22,8,22);line(c,16,22,20,22,22,20,22,16);
+                    line(c,8,9,8,11);line(c,16,9,16,11);
+                    c.drawArc(7,10,17,17,25,130,false,p);break;
                 case "portrait":
                     c.drawCircle(9,7,4.5f,p);
                     Path shoulders=new Path();

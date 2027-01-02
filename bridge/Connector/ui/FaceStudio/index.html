@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<style>
+body{background:transparent;color:#f7f3ff;font:18px sans-serif}
+section{width:370px;padding:24px;margin:80px 30px;background:#19152d;border:1px solid #7361a4;border-radius:22px}
+h2{font-size:23px;margin:8px 0} small{color:#c6a9ff} p{line-height:1.35}
+button{color:white;background:#413659;padding:12px;border:0;border-radius:12px;margin:4px;font-size:17px}
+#apply{background:#753ee3}button:disabled{opacity:.45}#status{overflow-wrap:anywhere;max-height:300px;overflow:auto}
+</style>
+<script src="coui://inzoi/cohtml.js"></script><script src="coui://inzoi/mod/inzoi-sdk.js"></script>
+</head><body>
+<section id="panel" style="display:none">
+<small>INZOI FACE STUDIO · F8 · ТЕСТ</small>
+<h2>Создание своего ZOI</h2>
+<p id="info"></p><p>Пробная подгонка пропорций. Используй копию ZOI. Сохрани результат в игре вручную.</p>
+<button id="apply">Применить</button><button id="undo" disabled>Отменить</button>
+<button id="refresh">Обновить профиль</button><button id="close">Закрыть</button>
+<p id="status"></p></section>
+<script src="profile.js"></script><script src="fit.js"></script><script src="app.js"></script>
+</body></html>

@@ -46,19 +46,15 @@
       <StackPanel>
        <DockPanel><TextBlock Style="{StaticResource Head}" Text="Профили лица"/><TextBlock x:Name="Count" Foreground="#CAA6FF" HorizontalAlignment="Right" VerticalAlignment="Center"/></DockPanel>
        <TextBlock x:Name="Last" Style="{StaticResource Hint}" Margin="0,8,0,14" MinHeight="42"/>
-       <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
-        <Button Content="Открыть папку" Click="ProfilesClick"/>
-        <Button Grid.Column="2" x:Name="ReportButton" Background="{StaticResource Accent}" Content="Посмотреть отчёт" Click="ReportClick"/>
-       </Grid>
+       <Button Content="Открыть папку профилей" Click="ProfilesClick"/>
       </StackPanel>
      </Border>
      <Border Style="{StaticResource Card}" Margin="0,14,0,0">
       <StackPanel>
-       <TextBlock Style="{StaticResource Head}" Text="Пресеты inZOI"/>
-       <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,14" Text="Калибровка и создание копии по профилю телефона. Экспериментальная функция."/>
-       <Button Content="Калибровка лица" Click="CalibrationClick" Background="{StaticResource Accent}" Margin="0,0,0,7"/>
-       <Button x:Name="SamplesButton" Content="Собрать два пресета в ZIP" Click="SamplesClick" Margin="0,0,0,8"/>
-       <WrapPanel><Button Content="Создать копию" Click="BackupClick" Margin="0,0,10,5"/><Button Content="Восстановить" Click="RestoreClick" Margin="0,0,0,5"/></WrapPanel>
+       <TextBlock Style="{StaticResource Head}" Text="Face Studio Connector"/>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,8" Text="Тестовая версия · Откройте копию персонажа. F8 → Применить. Сохраните результат в игре."/>
+       <TextBlock x:Name="ConnectorStatus" Style="{StaticResource Hint}" Margin="0,0,0,12"/>
+       <Button Content="Обновить файлы Connector" Click="SyncClick" Background="{StaticResource Accent}"/>
       </StackPanel>
      </Border>
      <CheckBox x:Name="Autostart" Content="Запускать в трее вместе с Windows" Click="StartupClick"/>

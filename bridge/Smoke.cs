@@ -10,21 +10,9 @@ internal static class Smoke {
     internal static async Task Run(){
         string folder=Directory.CreateTempSubdirectory().FullName;
         try{
-            CalibrationTests.Test(folder);
-            string root=Path.Combine(folder,"inZOI","Creations","MyAppearances");
-            for(int i=0;i<3;i++){
-                string dir=Directory.CreateDirectory(Path.Combine(root,"Test"+i)).FullName;
-                string path=Path.Combine(dir,"sample.dat");
-                File.WriteAllText(path,i.ToString());
-                File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddMinutes(i-5));
-            }
-            if(PresetSamples.Locate(folder)!=root)throw new Exception("Preset directory");
-            string zip=Path.Combine(folder,"test.zip");
-            PresetSamples.Save(root,PresetSamples.Recent(root),zip);
-            using(var archive=System.IO.Compression.ZipFile.OpenRead(zip)){
-                if(archive.Entries.Count!=2||archive.GetEntry("A/Test1/sample.dat")==null||archive.GetEntry("B/Test2/sample.dat")==null)
-                    throw new Exception("Incorrect sample archive");
-            }
+            var connector=new Connector(folder);
+            connector.Install();
+            if(!File.Exists(connector.Profile))throw new Exception("Missing Connector");
             using var server=new Receiver(folder);
             if(!Receiver.Local(System.Net.IPAddress.Parse("192.168.0.36"))||Receiver.Local(System.Net.IPAddress.Parse("169.254.1.1"))
                 ||Receiver.Local(System.Net.IPAddress.Parse("172.32.0.1"))||Receiver.Local(System.Net.IPAddress.Any))throw new Exception("Address selection");
@@ -47,6 +35,12 @@ internal static class Smoke {
             if(await Send("bad","pair")||!await Send(token,"pair")||await Send(token,"profile",39)||!await Send(token,"profile"))throw new Exception("Protocol");
             var files=Directory.GetFiles(server.Profiles);
             if(files.Length!=1||File.ReadAllText(files[0]).Contains(token))throw new Exception("Storage");
+            connector.Publish(files[0]);
+            connector.Install();
+            var payload=File.ReadAllText(connector.Profile);
+            if(!payload.Contains("values")||payload.Contains("Тест")||payload.Contains(token))throw new Exception("Export");
+            connector.Publish(null);
+            if(File.ReadAllText(connector.Profile)!="window.studioProfile=null;")throw new Exception("Clear");
             server.Forget();
             if(await Send(token,"pair"))throw new Exception("Revocation");
         }finally{Directory.Delete(folder,true);}

@@ -17,7 +17,7 @@ public partial class MainWindow:Window {
     readonly Receiver server;
     readonly Forms.NotifyIcon tray=new();
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromHours(6)};
-    readonly string backups=Path.Combine(Receiver.Root,"Backups");
+    readonly Connector connector=new(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
     readonly string manual=Path.Combine(Receiver.Root,"manual");
     const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
     string? latest;
@@ -26,7 +26,7 @@ public partial class MainWindow:Window {
         try{
             if(args.Contains("--test")){
                 Smoke.Run().GetAwaiter().GetResult();
-                return Vision.CheckRuntime();
+                return 0;
             }
             using var mutex=new Mutex(true,@"Local\FaceStudioBridge",out var first);
             using var show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\FaceStudioShow");
@@ -47,8 +47,8 @@ public partial class MainWindow:Window {
         InitializeComponent();
         server=new Receiver(Receiver.Root);
         server.Received+=file=>Dispatcher.InvokeAsync(()=>{Refresh();if(file!=""){
-            Instructions.Text="Профиль сохранён. Откройте «Калибровка лица» и выберите «Создать ZOI» после измерения пар.";
-            tray.ShowBalloonTip(4000,"Профиль получен","Откройте Bridge → Калибровка лица",Forms.ToolTipIcon.Info);
+            SyncConnector(file);
+            tray.ShowBalloonTip(4000,"Профиль получен",ConnectorStatus.Text,Forms.ToolTipIcon.Info);
         }});
         server.Diagnostic+=message=>Dispatcher.InvokeAsync(()=>Instructions.Text=message);
         server.Start();
@@ -64,11 +64,11 @@ public partial class MainWindow:Window {
         AutoUpdate.IsChecked=!File.Exists(manual);
         UpdateStatus.Text="Bridge "+Updater.Version+"   ·   Закрытие окна сворачивает в трей";
         Refresh();
-        Loaded+=(_,_)=>Check(true);
+        Loaded+=(_,_)=>{SyncConnector(server.Paired?latest:null);Check(true);};
         timer.Tick+=(_,_)=>Check(true);timer.Start();
     }
     void Reveal(){Show();WindowState=WindowState.Normal;Activate();Refresh();}
-    void Quit(){if(!calibrating){quitting=true;Close();}}
+    void Quit(){quitting=true;Close();}
     string? preferredIp;
     Window? enlarged;
     void ChooseIpClick(object sender,RoutedEventArgs e){
@@ -111,72 +111,22 @@ public partial class MainWindow:Window {
         }
         var files=new DirectoryInfo(server.Profiles).GetFiles("*.json").OrderByDescending(x=>x.LastWriteTimeUtc).ToArray();
         Count.Text=files.Length.ToString();latest=files.FirstOrDefault()?.FullName;
-        Last.Text=latest==null?"Здесь появятся измерения с телефона. Фотографии останутся на устройстве.":"Последний профиль  ·  "+files[0].LastWriteTime.ToString("dd.MM.yyyy   HH:mm")+"\n40 измерений и текст отчёта";
-        ReportButton.IsEnabled=latest!=null;
-        if(linked&&latest!=null)Instructions.Text="Для создания копии ZOI откройте «Калибровка лица». Нужен профиль из Android 2.2 или новее.";
+        Last.Text=latest==null?"Здесь появятся измерения с телефона. Фотографии останутся на устройстве.":"Последний профиль  ·  "+files[0].LastWriteTime.ToString("dd.MM.yyyy   HH:mm")+"\n40 измерений · фотографии на телефоне";
+
     }
+    void SyncConnector(string? file){
+        try{
+            connector.Install();
+            connector.Publish(file);
+            ConnectorStatus.Text=file==null?"Файлы установлены. Отправьте профиль с телефона.":"Профиль подготовлен. Включите мод в inZOI и нажмите F8. Сверьте время профиля.";
+        }catch(Exception ex){ConnectorStatus.Text="Ошибка Connector. "+ex.Message;}
+    }
+    void SyncClick(object sender,RoutedEventArgs e)=>SyncConnector(server.Paired?latest:null);
     void PairClick(object sender,RoutedEventArgs e){
         if(server.Paired&&MessageBox.Show("Отключить телефон? Сохранённые профили останутся.","Bridge",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-        server.Forget();Refresh();
+        server.Forget();Refresh();SyncConnector(null);
     }
     void ProfilesClick(object sender,RoutedEventArgs e)=>Process.Start(new ProcessStartInfo(server.Profiles){UseShellExecute=true});
-    void ReportClick(object sender,RoutedEventArgs e){
-        try{
-            using var doc=JsonDocument.Parse(File.ReadAllText(latest!));
-            var text=new System.Windows.Controls.TextBox{Text=doc.RootElement.GetProperty("report").GetString(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Auto,Background=Background,Foreground=Foreground,FontSize=15,Padding=new Thickness(25),BorderThickness=new Thickness(0)};
-            new Window{Owner=this,Title="Профиль лица",Width=640,Height=580,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=text}.ShowDialog();
-        }catch(Exception ex){MessageBox.Show(ex.Message);}
-    }
-    bool calibrating;
-    void CalibrationClick(object sender,RoutedEventArgs e){
-        if(busy){MessageBox.Show("Дождитесь окончания проверки обновлений.");return;}
-        try{calibrating=true;new CalibrationWindow(this).ShowDialog();}
-        catch(Exception ex){MessageBox.Show(ex.Message);}
-        finally{calibrating=false;}
-    }
-    async void SamplesClick(object sender,RoutedEventArgs e){
-        SamplesButton.IsEnabled=false;
-        try{
-            var docs=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            string? path=PresetSamples.Locate(docs);
-            if(path==null){
-                var pick=new OpenFolderDialog{Title="Выберите MyAppearances с двумя пресетами ZOI",InitialDirectory=docs};
-                if(pick.ShowDialog(this)!=true)return;
-                path=pick.FolderName;
-            }
-            var pair=await System.Threading.Tasks.Task.Run(()=>PresetSamples.Recent(path));
-            string list=string.Join("\n",pair.Select((s,i)=>$"{(i==0?"A":"B")} · {s.Changed.ToLocalTime():dd.MM HH:mm:ss} · {s.Name} ({s.Files.Length} файлов)"));
-            if(MessageBox.Show(this,"Два последних пресета из "+path+"\n\n"+list+
-                "\n\nA — исходный ZOI, B — тот же ZOI с изменённой шириной носа. Проверьте время и названия. ZIP будет содержать файлы обеих папок, включая возможные миниатюры. Ничего не отправляется автоматически. Создать ZIP?",
-                "Образцы пресетов",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            var target=new SaveFileDialog{FileName="ZOI-samples-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".zip",Filter="ZIP|*.zip",InitialDirectory=docs,Title="Сохранить образцы отдельно"};
-            if(target.ShowDialog(this)!=true)return;
-            string file=target.FileName;
-            if(Path.GetFullPath(file).StartsWith(Path.TrimEndingDirectorySeparator(path)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Сохраните ZIP вне папки пресетов.");
-            await System.Threading.Tasks.Task.Run(()=>PresetSamples.Save(path,pair,file));
-            Process.Start(new ProcessStartInfo("explorer.exe","/select,\""+file+"\""){UseShellExecute=true});
-        }catch(Exception ex){MessageBox.Show(this,ex.Message,"Образцы пресетов");}
-        finally{SamplesButton.IsEnabled=true;}
-    }
-    void BackupClick(object sender,RoutedEventArgs e){
-        try{
-            var pick=new OpenFileDialog{Title="Выберите экспортированный файл пресета"};
-            if(pick.ShowDialog()!=true)return;
-            string dir=Path.Combine(backups,DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
-            Directory.CreateDirectory(dir);File.Copy(pick.FileName,Path.Combine(dir,Path.GetFileName(pick.FileName)));
-            MessageBox.Show("Копия сохранена в "+dir,"Bridge");
-        }catch(Exception ex){MessageBox.Show(ex.Message);}
-    }
-    void RestoreClick(object sender,RoutedEventArgs e){
-        try{
-            Directory.CreateDirectory(backups);
-            var pick=new OpenFileDialog{InitialDirectory=backups,Title="Выберите резервную копию"};
-            if(pick.ShowDialog()!=true)return;
-            var target=new SaveFileDialog{FileName=Path.GetFileName(pick.FileName),Title="Сохранить восстановленную копию отдельно",OverwritePrompt=true};
-            if(target.ShowDialog()==true)File.Copy(pick.FileName,target.FileName,false);
-        }catch(Exception ex){MessageBox.Show(ex.Message);}
-    }
     void StartupClick(object sender,RoutedEventArgs e){
         try{
             using var key=Registry.CurrentUser.CreateSubKey(RunKey);
@@ -190,7 +140,7 @@ public partial class MainWindow:Window {
     }
     void UpdateClick(object sender,RoutedEventArgs e)=>Check(false);
     async void Check(bool automatic){
-        if(calibrating||busy||automatic&&AutoUpdate.IsChecked!=true)return;
+        if(busy||automatic&&AutoUpdate.IsChecked!=true)return;
         busy=true;UpdateButton.IsEnabled=false;
         try{
             UpdateStatus.Text="Bridge "+Updater.Version+"   ·   Проверяем GitHub…";

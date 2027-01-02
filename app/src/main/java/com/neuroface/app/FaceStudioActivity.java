@@ -52,7 +52,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             !ready?label("Bridge  ·  ПК привязан","Bridge  ·  PC paired"):
             sent?label("Отправить ещё раз","Send again"):label("Отправить на ПК","Send to PC"));
         guide.setText(failedTransfer?label("Проверь Bridge и общую сеть. Для смены ПК нажми Bridge вверху.","Check Bridge and your local network. Tap Bridge above to change PC."):
-            sent?label("Профиль сохранён. На ПК открой «Калибровка лица» → «Создать ZOI».","Saved. In Windows Bridge open calibration to create a ZOI."):
+            sent?label("Профиль на ПК. Проверь статус Connector в Bridge. В игре нажми F8 и выбери «Применить».","Profile sent. Check Connector in Bridge. In game press F8 and choose Apply."):
             ready?label("Bridge передаст точки лица, 40 измерений и отчёт. Фотографии останутся на телефоне.","Bridge sends facial landmarks, 40 measurements and a report. Photos stay on your phone."):photoGuide);
     }
     private void primaryBridge(){
@@ -421,7 +421,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 status.setText(I18n.t(this, "Профиль построен") + " · " + I18n.t(this, "Успешно распознано: ") + measurements.size() + "/" + capturedPhotos.size());
                 fullReport=output;
-                report.setText(label("Профиль готов. Bridge сможет создать копию персонажа после калибровки.","Profile ready. Calibrate in Windows Bridge to create a new preset."));
+                report.setText(label("Профиль готов. Отправь его в Bridge для Face Studio Connector.","Profile ready. Send it to Bridge for Face Studio Connector."));
                 frontXY=front;bridgeValues=avg;bridgeCount=capturedPhotos.size();
                 analyzing = false;
                 updatePhotoStatus("Анализ завершён");
@@ -494,13 +494,6 @@ public class FaceStudioActivity extends AppCompatActivity {
             }
             sb.append("\n");
         }
-        sb.append(I18n.t(this, "КАК ИСПОЛЬЗОВАТЬ В inZOI")).append("\n");
-        sb.append(I18n.t(this, "1. Начни с формы головы и общей ширины/высоты.")).append("\n");
-        sb.append(I18n.t(this, "2. Перейди к лбу, бровям и глазам.")).append("\n");
-        sb.append(I18n.t(this, "3. Настрой нос, скулы, щёки и рот.")).append("\n");
-        sb.append(I18n.t(this, "4. Заверши челюстью, подбородком и деталями.")).append("\n\n");
-        sb.append(I18n.t(this, "ТОЧНОСТЬ И ОГРАНИЧЕНИЯ")).append("\n");
-        sb.append(I18n.t(this, "Это геометрические отношения по 3D-ориентирам MediaPipe, а не значения игровых ползунков. Нельзя напрямую подставлять эти числа в inZOI: для этого требуется отдельная калибровка каждого ползунка на игровом персонаже. Профиль помогает воспроизводить пропорции, но не гарантирует точное совпадение.")).append("\n");
         sb.append(I18n.t(this, "Фотографии с разных ракурсов дают разный масштаб и перспективу. Если разброс велик, пересними кадры при одинаковом расстоянии и мягком освещении.")).append("\n");
         if (failed > 0) sb.append("\n").append(I18n.t(this, "Не обработано кадров: ")).append(failed);
         return sb.toString();
