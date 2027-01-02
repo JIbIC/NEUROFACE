@@ -43,7 +43,7 @@ public class SettingsActivity extends AppCompatActivity {
         camera=spinner(new String[]{I18n.t(this,"Фронтальная камера"),I18n.t(this,"Основная камера")},new String[]{"front","back"},prefs.getString("camera","front"));
         addSection("КАМЕРА И ОБРАБОТКА");
         addRow("Качество обработки",quality); addRow("Частота кадров",fps); addRow("Разрешение",resolution); addRow("Источник камеры",camera);
-        TextView note=label(I18n.t(this,"Изменения параметров камеры применяются после возврата на главный экран. Доступные FPS и разрешения зависят от камеры устройства."),12,false);
+        TextView note=label(I18n.t(this,"FPS задаёт частоту обработки кадров распознавания лица; частота предпросмотра зависит от камеры. Доступные разрешения зависят от устройства."),12,false);
         note.setTextColor(Color.rgb(166,158,190)); note.setPadding(0,dp(12),0,dp(12)); root.addView(note);
         Button save=new Button(this); save.setText(I18n.t(this,"СОХРАНИТЬ")); save.setAllCaps(false);
         save.setTextColor(Color.WHITE); save.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(139,76,255)));
