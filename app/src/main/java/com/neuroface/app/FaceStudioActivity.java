@@ -1,15 +1,11 @@
 package com.neuroface.app;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
-import android.util.Size;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -19,17 +15,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.camera.core.CameraSelector;
-import androidx.camera.core.ImageCapture;
-import androidx.camera.core.ImageCaptureException;
-import androidx.camera.core.Preview;
-import androidx.camera.lifecycle.ProcessCameraProvider;
-import androidx.camera.view.PreviewView;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import androidx.exifinterface.media.ExifInterface;
 
-import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mediapipe.framework.image.BitmapImageBuilder;
 import com.google.mediapipe.framework.image.MPImage;
 import com.google.mediapipe.tasks.core.BaseOptions;
@@ -49,10 +36,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class FaceStudioActivity extends AppCompatActivity {
-    private static final int CAMERA_PERMISSION = 511;
     private static final int GALLERY_REQUEST = 512;
     private static final int MAX_PHOTOS = 6;
-    private PreviewView previewView;
     private TextView status;
     private Button bridgeButton;
     private TextView guide;
@@ -107,7 +92,7 @@ public class FaceStudioActivity extends AppCompatActivity {
         dialog.show();
     }
     private void transfer(String code,double[] values){
-        String message=report.getText().toString();
+        String message=fullReport;
         transferring=true;failedTransfer=false;refreshBridge();
         new Thread(()->{
             boolean ok=false;
@@ -131,12 +116,11 @@ public class FaceStudioActivity extends AppCompatActivity {
             });
         }).start();
     }
+    private String fullReport="";
     private TextView report;
-    private Button captureButton;
     private Button analyzeButton;
     private Button galleryButton;
-    private ImageCapture imageCapture;
-    private ExecutorService cameraExecutor;
+    private ExecutorService analysisExecutor;
     private final ArrayList<File> capturedPhotos = new ArrayList<>();
     private volatile boolean analyzing = false;
 
@@ -201,11 +185,8 @@ public class FaceStudioActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        cameraExecutor = Executors.newSingleThreadExecutor();
+        analysisExecutor = Executors.newSingleThreadExecutor();
         buildUi();
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION);
-        }
     }
 
     private int dp(float v) {
@@ -234,26 +215,24 @@ public class FaceStudioActivity extends AppCompatActivity {
         gear.addView(new StudioUi.Icon(this,"gear",StudioUi.PURPLE),new android.widget.FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER));
         gear.setContentDescription(I18n.t(this,"Настройки"));gear.setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
         header.addView(gear,new LinearLayout.LayoutParams(dp(42),dp(42)));root.addView(header);
-        guide=StudioUi.text(this,I18n.t(this,"Сделай 3–6 фото: анфас, поворот влево и вправо, оба профиля и ещё один удобный ракурс. Нейтральное выражение, ровный свет, без фильтров. Не меняй расстояние до камеры слишком сильно."),12,StudioUi.MUTED,false);
+        guide=StudioUi.text(this,label("Выбери 3–6 фото из галереи. Нужны анфас и повороты в обе стороны при ровном освещении.","Select 3–6 gallery photos, facing forward and turned to both sides in even light."),12,StudioUi.MUTED,false);
         photoGuide=guide.getText().toString();
         guide.setPadding(dp(12),dp(9),dp(12),dp(9));guide.setBackground(StudioUi.round(StudioUi.CARD,13,this));root.addView(guide);
 
-        android.widget.FrameLayout cameraCard=new android.widget.FrameLayout(this);
-        cameraCard.setBackground(StudioUi.round(StudioUi.CARD,14,this));cameraCard.setClipToOutline(true);
-        previewView = new PreviewView(this);
-        previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
-        previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
-        cameraCard.addView(previewView,new android.widget.FrameLayout.LayoutParams(-1,-1));
-        LinearLayout.LayoutParams camLp=new LinearLayout.LayoutParams(-1,0,1.05f);camLp.topMargin=dp(8);root.addView(cameraCard,camLp);
-
-        captureButton=StudioUi.button(this,I18n.t(this,"СДЕЛАТЬ ФОТО"),true);
-        captureButton.setOnClickListener(v->capturePhoto());
-        LinearLayout.LayoutParams captureParams=new LinearLayout.LayoutParams(-1,dp(48));captureParams.topMargin=dp(8);root.addView(captureButton,captureParams);
         galleryButton=StudioUi.button(this,I18n.t(this,"ДОБАВИТЬ ФОТО ИЗ ГАЛЕРЕИ"),false);
         galleryButton.setOnClickListener(v->openGallery());
         LinearLayout.LayoutParams galleryParams=new LinearLayout.LayoutParams(-1,dp(44));galleryParams.topMargin=dp(6);root.addView(galleryButton,galleryParams);
 
-        status=StudioUi.text(this,I18n.t(this,"Камера запускается…"),12,StudioUi.PURPLE,false);
+        Button clear=StudioUi.button(this,label("Очистить выбор","Clear selection"),false);
+        clear.setOnClickListener(v->{
+            if(analyzing||transferring)return;
+            for(File f:capturedPhotos)f.delete();
+            capturedPhotos.clear();fullReport="";bridgeValues=null;bridgeCount=0;sent=false;failedTransfer=false;
+            report.setText(I18n.t(this,"Добавь от 3 до 6 фотографий, чтобы построить профиль."));
+            updatePhotoStatus(label("Выбор очищен","Selection cleared"));
+        });
+        root.addView(clear,new LinearLayout.LayoutParams(-1,dp(42)));
+        status=StudioUi.text(this,label("Выбери 3–6 фото из галереи","Choose 3–6 gallery photos"),12,StudioUi.PURPLE,false);
         status.setGravity(Gravity.CENTER);status.setPadding(0,dp(5),0,dp(5));root.addView(status);
         analyzeButton=StudioUi.button(this,I18n.t(this,"ПОСТРОИТЬ МОЙ ПРОФИЛЬ ЛИЦА"),true);
         analyzeButton.setEnabled(false);analyzeButton.setOnClickListener(v->analyzePhotos());
@@ -272,61 +251,6 @@ public class FaceStudioActivity extends AppCompatActivity {
         setContentView(outer);StudioUi.insets(this,outer,0,0,0);
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-        if (requestCode == CAMERA_PERMISSION && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) bindCamera();
-        else status.setText(I18n.t(this, "Для Face Studio нужен доступ к камере"));
-    }
-
-    private int cameraSession;
-    private ProcessCameraProvider provider;
-    private Preview preview;
-    private void releaseCamera(){
-        if(provider!=null&&preview!=null)provider.unbind(preview);
-        if(provider!=null&&imageCapture!=null)provider.unbind(imageCapture);
-        preview=null;imageCapture=null;
-    }
-    @Override protected void onResume(){
-        super.onResume();
-        if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)bindCamera();
-    }
-    @Override protected void onPause(){
-        cameraSession++;releaseCamera();super.onPause();
-    }
-    private void bindCamera() {
-        int id=++cameraSession;
-        releaseCamera();
-        ListenableFuture<ProcessCameraProvider> future=ProcessCameraProvider.getInstance(this);
-        future.addListener(()->{
-            if(id!=cameraSession||isDestroyed())return;
-            try{
-                provider=future.get();
-                CameraSettings config=new CameraSettings(this);
-                try{startCamera(id,config,false);}
-                catch(IllegalArgumentException unsupported){releaseCamera();startCamera(id,config,true);}
-                if(!analyzing)updatePhotoStatus(I18n.t(this,"Камера готова"));
-            }catch(Exception e){
-                releaseCamera();status.setText(I18n.t(this,"Ошибка камеры: ")+e.getMessage());
-            }
-        },ContextCompat.getMainExecutor(this));
-    }
-    private void startCamera(int id,CameraSettings config,boolean fallback){
-        int rotation=getWindowManager().getDefaultDisplay().getRotation();
-        long until=android.os.SystemClock.elapsedRealtime()+5000;
-        preview=config.preview(rotation,fps->{
-            if(android.os.SystemClock.elapsedRealtime()>until)return;
-            runOnUiThread(()->{
-                if(id==cameraSession&&preview!=null&&!analyzing&&capturedPhotos.isEmpty())
-                    updatePhotoStatus(CameraSettings.stats(preview,fps));
-            });
-        },fallback);
-        preview.setSurfaceProvider(previewView.getSurfaceProvider());
-        imageCapture=new ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-            .setTargetRotation(rotation).setTargetResolution(config.size).setJpegQuality(config.jpeg).build();
-        provider.bindToLifecycle(this,config.selector(),preview,imageCapture);
-    }
-
     private void updatePhotoStatus(String prefix) {
         if(bridgeCount!=capturedPhotos.size()||analyzing){
             if(bridgeValues!=null)report.setText(label("Построй профиль заново для выбранных фотографий.","Build a new profile for these photos."));
@@ -335,13 +259,12 @@ public class FaceStudioActivity extends AppCompatActivity {
         refreshBridge();
         status.setText(prefix + " · " + I18n.t(this, "фото: ") + capturedPhotos.size() + "/6");
         analyzeButton.setEnabled(capturedPhotos.size() >= 3 && capturedPhotos.size() <= MAX_PHOTOS && !analyzing);
-        captureButton.setEnabled(capturedPhotos.size() < MAX_PHOTOS && !analyzing);
         galleryButton.setEnabled(capturedPhotos.size() < MAX_PHOTOS && !analyzing);
     }
 
     private void openGallery() {
         if (capturedPhotos.size() >= MAX_PHOTOS) return;
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("image/*");
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -379,39 +302,12 @@ public class FaceStudioActivity extends AppCompatActivity {
         updatePhotoStatus("Добавлено из галереи: " + added);
     }
 
-    private void capturePhoto() {
-        if (imageCapture == null || analyzing || capturedPhotos.size() >= MAX_PHOTOS) return;
-        File directory = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-        if (directory == null) {
-            status.setText(I18n.t(this, "Не удалось открыть хранилище фотографий"));
-            return;
-        }
-        if (!directory.exists()) directory.mkdirs();
-        File file = new File(directory,"face_" + System.currentTimeMillis() + ".jpg");
-        ImageCapture.OutputFileOptions options = new ImageCapture.OutputFileOptions.Builder(file).build();
-        captureButton.setEnabled(false);
-        imageCapture.takePicture(options,cameraExecutor,new ImageCapture.OnImageSavedCallback() {
-            @Override
-            public void onImageSaved(@NonNull ImageCapture.OutputFileResults result) {
-                capturedPhotos.add(file);
-                runOnUiThread(() -> updatePhotoStatus("Фото сохранено"));
-            }
-            @Override
-            public void onError(@NonNull ImageCaptureException exception) {
-                runOnUiThread(() -> {
-                    status.setText(I18n.t(FaceStudioActivity.this, "Ошибка фото: ") + exception.getMessage());
-                    captureButton.setEnabled(true);
-                });
-            }
-        });
-    }
-
     private void analyzePhotos() {
         if (analyzing || capturedPhotos.size() < 3 || capturedPhotos.size() > MAX_PHOTOS) return;
         analyzing = true;
         updatePhotoStatus("Анализирую");
         status.setText(I18n.t(this, "Анализирую геометрию лица…"));
-        cameraExecutor.execute(() -> {
+        analysisExecutor.execute(() -> {
             ArrayList<double[]> measurements = new ArrayList<>();
             int failed = 0;
             FaceLandmarker landmarker = null;
@@ -468,7 +364,8 @@ public class FaceStudioActivity extends AppCompatActivity {
             String output = buildReport(avg,variance,measurements.size(),capturedPhotos.size(),failed);
             runOnUiThread(() -> {
                 status.setText(I18n.t(this, "Профиль построен") + " · " + I18n.t(this, "Успешно распознано: ") + measurements.size() + "/" + capturedPhotos.size());
-                report.setText(output);
+                fullReport=output;
+                report.setText(label("Профиль готов. Отправь его в Bridge для просмотра на ПК. Автоматическое создание лица пока недоступно.","Profile ready. Send it to Bridge for review. Automatic face creation is not available yet."));
                 bridgeValues=avg;bridgeCount=capturedPhotos.size();
                 analyzing = false;
                 updatePhotoStatus("Анализ завершён");
@@ -582,7 +479,11 @@ public class FaceStudioActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (cameraExecutor != null) cameraExecutor.shutdown();
+        if (analysisExecutor != null) {
+            var files=new ArrayList<>(capturedPhotos);
+            analysisExecutor.execute(()->{for(File f:files)f.delete();});
+            analysisExecutor.shutdown();
+        }
         super.onDestroy();
     }
 }

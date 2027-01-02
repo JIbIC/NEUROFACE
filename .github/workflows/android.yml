@@ -23,11 +23,11 @@ jobs:
       - name: Publish Windows Bridge
         working-directory: bridge
         run: dotnet publish Bridge.csproj -c Release -r win-x64 --self-contained true -o publish -p:DebugType=None
-      - name: Test TLS pairing, profiles and revocation
+      - name: Test 490 calibration markers, preset changes, archival, face differences and TLS
         working-directory: bridge
         run: |
           $p = Start-Process -FilePath (Resolve-Path .\publish\FaceStudioBridge.exe).Path -WorkingDirectory $PWD.Path -ArgumentList '--test' -PassThru
-          if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Bridge timeout" }
+          if (!$p.WaitForExit(180000)) { $p.Kill(); throw "Bridge timeout" }
           if ($p.ExitCode -ne 0) { Get-Content smoke-error.txt; throw "Bridge test failed" }
       - name: Build Windows installer
         working-directory: bridge
@@ -118,7 +118,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/studio.jks" \
             --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
             --out app-release.apk app/build/outputs/apk/release/app-release-unsigned.apk
-          tag=2.0.2
+          tag=2.1.0
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then tag="$GITHUB_REF_NAME"; fi
           java tools/SignBridge.java "$RUNNER_TEMP/studio.jks" FaceStudioBridge-Setup-x64.exe "$tag"
           echo "path=app-release.apk" >> "$GITHUB_OUTPUT"
@@ -163,20 +163,20 @@ jobs:
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && '2.0.2' || github.ref_name }}
-          name: inZOI Face Studio ${{ github.ref == 'refs/heads/main' && 'v2.0.2' || github.ref_name }}
+          tag_name: ${{ github.ref == 'refs/heads/main' && '2.1.0' || github.ref_name }}
+          name: inZOI Face Studio ${{ github.ref == 'refs/heads/main' && 'v2.1.0' || github.ref_name }}
           generate_release_notes: false
           body: |
-            ## inZOI Face Studio 2.0.2
+            ## inZOI Face Studio 2.1.0
 
-            ### Создание своего ZOI
-            - Под результатами анализа появилась основная кнопка Bridge для подключения и отправки профиля на ПК.
-            - После передачи на телефоне и в Bridge показано, где открыть отчёт. Повторная отправка требует подтверждения.
-
-            - В Bridge можно собрать две последние папки пресетов MyAppearances в локальный ZIP для сравнения. Проверьте выбранные пресеты перед сохранением.
+            ### Калибровка лица в Windows · эксперимент
+            - Начните с шести тестовых пресетов. Для работы нужны локальный appearance.dat и meta.json из MyAppearances. Сделайте резервную копию.
+            - Bridge распознаёт метки на карточках и управляет мышью в окне игры после F6, F7 и F8. Esc останавливает прогон.
+            - Карта показывает примерные области изменений. Работа в игре пока не проверена. Создание персонажа по фото ещё недоступно.
+            - На Android во вкладке создания осталась только галерея. Подробный отчёт доступен на ПК.
 
             ### Установка
-            - На Android установите **app-release.apk** поверх 2.0.0 или 2.0.1.
+            - На Android установите **app-release.apk** поверх 2.0.2.
             - На Windows x64 установите **FaceStudioBridge-Setup-x64.exe**. Файл .sig нужен только для автоматической проверки подписи.
             - В одной домашней сети откройте «Создание своего ZOI» → «Подключить ПК через Bridge», отсканируйте QR-код с ПК. После анализа фото нажмите «Отправить на ПК» под отчётом.
 

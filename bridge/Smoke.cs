@@ -10,6 +10,7 @@ internal static class Smoke {
     internal static async Task Run(){
         string folder=Directory.CreateTempSubdirectory().FullName;
         try{
+            CalibrationTests.Test(folder);
             string root=Path.Combine(folder,"inZOI","Creations","MyAppearances");
             for(int i=0;i<3;i++){
                 string dir=Directory.CreateDirectory(Path.Combine(root,"Test"+i)).FullName;

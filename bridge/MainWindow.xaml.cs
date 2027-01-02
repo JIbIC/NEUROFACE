@@ -64,7 +64,7 @@ public partial class MainWindow:Window {
         timer.Tick+=(_,_)=>Check(true);timer.Start();
     }
     void Reveal(){Show();WindowState=WindowState.Normal;Activate();Refresh();}
-    void Quit(){quitting=true;Close();}
+    void Quit(){if(!calibrating){quitting=true;Close();}}
     void Refresh(){
         bool linked=server.Paired;
         State.Text=linked?"●  Телефон привязан":"●  Ожидание телефона";
@@ -100,6 +100,13 @@ public partial class MainWindow:Window {
             var text=new System.Windows.Controls.TextBox{Text=doc.RootElement.GetProperty("report").GetString(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Auto,Background=Background,Foreground=Foreground,FontSize=15,Padding=new Thickness(25),BorderThickness=new Thickness(0)};
             new Window{Owner=this,Title="Профиль лица",Width=640,Height=580,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=text}.ShowDialog();
         }catch(Exception ex){MessageBox.Show(ex.Message);}
+    }
+    bool calibrating;
+    void CalibrationClick(object sender,RoutedEventArgs e){
+        if(busy){MessageBox.Show("Дождитесь окончания проверки обновлений.");return;}
+        try{calibrating=true;new CalibrationWindow(this).ShowDialog();}
+        catch(Exception ex){MessageBox.Show(ex.Message);}
+        finally{calibrating=false;}
     }
     async void SamplesClick(object sender,RoutedEventArgs e){
         SamplesButton.IsEnabled=false;
@@ -157,7 +164,7 @@ public partial class MainWindow:Window {
     }
     void UpdateClick(object sender,RoutedEventArgs e)=>Check(false);
     async void Check(bool automatic){
-        if(busy||automatic&&AutoUpdate.IsChecked!=true)return;
+        if(calibrating||busy||automatic&&AutoUpdate.IsChecked!=true)return;
         busy=true;UpdateButton.IsEnabled=false;
         try{
             UpdateStatus.Text="Bridge "+Updater.Version+"   ·   Проверяем GitHub…";
