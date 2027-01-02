@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -46,6 +47,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String MODEL = "face_landmarker.task";
 
     private PreviewView previewView;
+    private FaceLandmarkOverlay landmarkOverlay;
     private EditText ipInput, portInput;
     private TextView status;
     private Button startButton;
@@ -66,6 +68,9 @@ public class MainActivity extends AppCompatActivity {
         if (android.os.Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         cameraExecutor = Executors.newSingleThreadExecutor();
         networkExecutor = Executors.newSingleThreadExecutor();
+        android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        targetIp = prefs.getString("ip", "192.168.0.36");
+        targetPort = prefs.getInt("port", 11111);
         buildUi();
         if (hasCameraPermission()) initializeLandmarker();
         else ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION);
@@ -100,10 +105,10 @@ public class MainActivity extends AppCompatActivity {
         root.addView(subtitle, new LinearLayout.LayoutParams(-1, -2));
 
         Button languageButton = new Button(this);
-        languageButton.setText(I18n.t(this, "ЯЗЫК / LANGUAGE"));
+        languageButton.setText(I18n.t(this, "НАСТРОЙКИ"));
         languageButton.setAllCaps(false);
         languageButton.setTextSize(11);
-        languageButton.setOnClickListener(v -> I18n.showPicker(this, languageButton, this::recreate));
+        languageButton.setOnClickListener(v -> startActivity(new android.content.Intent(this, SettingsActivity.class)));
         LinearLayout.LayoutParams languageParams = new LinearLayout.LayoutParams(-1, dp(40));
         languageParams.bottomMargin = dp(8);
         root.addView(languageButton, languageParams);
@@ -173,12 +178,16 @@ public class MainActivity extends AppCompatActivity {
         rowParams.bottomMargin = dp(10);
         root.addView(connectionRow, rowParams);
 
+        FrameLayout cameraFrame = new FrameLayout(this);
         previewView = new PreviewView(this);
         previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
+        cameraFrame.addView(previewView, new FrameLayout.LayoutParams(-1, -1));
+        landmarkOverlay = new FaceLandmarkOverlay(this);
+        cameraFrame.addView(landmarkOverlay, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, 0, 1f);
         previewParams.bottomMargin = dp(10);
-        root.addView(previewView, previewParams);
+        root.addView(cameraFrame, previewParams);
 
         startButton = new Button(this);
         startButton.setText(I18n.t(this, "НАЧАТЬ ОТСЛЕЖИВАНИЕ"));
@@ -243,15 +252,23 @@ public class MainActivity extends AppCompatActivity {
                 Preview preview = new Preview.Builder().build();
                 preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
+                android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
+                String[] dims = prefs.getString("resolution", "640x480").split("x");
+                int width = 640, height = 480;
+                try { width = Integer.parseInt(dims[0]); height = Integer.parseInt(dims[1]); } catch (Exception ignored) {}
+                int fps = prefs.getInt("fps", 30);
                 ImageAnalysis analysis = new ImageAnalysis.Builder()
-                        .setTargetResolution(new Size(640, 480))
+                        .setTargetFrameRate(new android.util.Range<>(fps, fps))
+                        .setTargetResolution(new Size(width, height))
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                         .build();
                 analysis.setAnalyzer(cameraExecutor, this::analyzeFrame);
 
                 provider.unbindAll();
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis);
+                String camera = prefs.getString("camera", "front");
+                CameraSelector selector = "back".equals(camera) ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA;
+                provider.bindToLifecycle(this, selector, preview, analysis);
             } catch (Exception e) {
                 status.setText(I18n.t(this, "Ошибка камеры: ") + e.getMessage());
             }
@@ -282,6 +299,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void onFaceResult(FaceLandmarkerResult result, MPImage input) {
+        boolean show = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("show_points", true);
+        if (result.faceLandmarks() != null && !result.faceLandmarks().isEmpty()) landmarkOverlay.setLandmarks(result.faceLandmarks().get(0), show);
+        else landmarkOverlay.clear();
         if (!streaming) return;
         try {
             JSONObject packet = new JSONObject();
@@ -338,6 +358,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             targetIp = ip;
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putString("ip", ip).putInt("port", targetPort).apply();
             streaming = true;
             startButton.setText(I18n.t(this, "ОСТАНОВИТЬ"));
             status.setText(I18n.t(this, "Отправка данных на ") + targetIp + ":" + targetPort);
