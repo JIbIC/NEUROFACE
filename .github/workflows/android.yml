@@ -56,7 +56,15 @@ jobs:
           javac -d /tmp/neuroface-tests app/src/main/java/com/neuroface/app/{ReleaseVersion,UpdateFile}.java tests/ReleaseVersionTest.java
           java -cp /tmp/neuroface-tests com.neuroface.app.ReleaseVersionTest
 
-      - name: Build APK
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content -Raw tools/Change-SigningPassword.ps1))
+
+      - name: Build unsigned release
+        run: gradle --no-daemon assembleRelease
+
+      - name: Sign release APK
         id: apk
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -65,22 +73,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [[ -n "$KEYSTORE_B64" ]]; then
-            umask 077
-            trap 'rm -f "$RUNNER_TEMP/studio.jks"' EXIT
-            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/studio.jks"
-            unset KEYSTORE_B64
-            gradle --no-daemon assembleRelease
-            APK=app-release.apk
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/studio.jks" \
-              --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
-              --out "$APK" app/build/outputs/apk/release/app-release-unsigned.apk
-          else
-            gradle --no-daemon assembleDebug
-            APK=app-debug.apk
-            cp app/build/outputs/apk/debug/app-debug.apk "$APK"
-          fi
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
+          for name in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; exit 1; fi
+          done
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/studio.jks"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/studio.jks"
+          unset KEYSTORE_B64
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/studio.jks" \
+            --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out app-release.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          echo "path=app-release.apk" >> "$GITHUB_OUTPUT"
 
       - name: Check APK signing certificate against previous release
         env:
@@ -122,19 +125,18 @@ jobs:
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && '1.9.0' || github.ref_name }}
-          name: NEUROFACE ${{ github.ref == 'refs/heads/main' && 'v1.9.0' || github.ref_name }}
+          tag_name: ${{ github.ref == 'refs/heads/main' && '1.9.1' || github.ref_name }}
+          name: NEUROFACE ${{ github.ref == 'refs/heads/main' && 'v1.9.1' || github.ref_name }}
           generate_release_notes: false
           body: |
-            ## inZOI Face Studio 1.9.0
+            ## inZOI Face Studio 1.9.1
 
             Android-инструмент для анализа геометрии лица и facial capture.
 
-            ### Новое в версии 1.9.0
-            - Скорректировано направление поворота головы влево и вправо. Наклон вверх и вниз сохранён.
-            - При запуске приложение проверяет GitHub Releases не чаще одного раза в 6 часов после успешной проверки.
-            - Автозагрузка в безлимитной сети, проверка SHA-256 и подписи APK, установка с подтверждением Android.
-            - В настройках можно оставить только проверку или выключить автоматический режим.
+            ### Новое в версии 1.9.1
+            - Первая сборка с постоянной подписью. Сохраните настройки перед переходом с отладочной версии 1.9.0.
+            - Следующие релизы с этим сертификатом можно устанавливать поверх 1.9.1.
+            - При отсутствии ключа публикация автоматически останавливается.
 
             ### Что внутри
             - Анализ до 6 фотографий лица с разных ракурсов.
