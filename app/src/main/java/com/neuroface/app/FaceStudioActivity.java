@@ -406,19 +406,19 @@ public class FaceStudioActivity extends AppCompatActivity {
         v[15] = dist(p,168,6)/fw;
         v[16] = dist(p,98,327)/fw;
         v[17] = dist(p,6,2)/fh;
-        v[18] = (p.get(1).z()-p.get(168).z())/fw;
+        v[18] = (p.get(1).z()-p.get(6).z())/fw;
         v[19] = dist(p,50,123)/fw;
         v[20] = dist(p,280,352)/fw;
-        v[21] = Math.abs(p.get(50).y()-p.get(123).y())/fh;
-        v[22] = Math.abs(p.get(280).y()-p.get(352).y())/fh;
+        v[21] = Math.abs(p.get(50).y()-p.get(152).y())/fh;
+        v[22] = Math.abs(p.get(280).y()-p.get(152).y())/fh;
         v[23] = dist(p,61,291)/fw;
         v[24] = verticalSpan(p,13,14)/fw;
-        v[25] = dist(p,78,308)/fw;
-        v[26] = dist(p, lipsLowerLeft(), lipsLowerRight())/fw;
+        v[25] = dist(p,82,312)/fw;
+        v[26] = dist(p,87,317)/fw;
         v[27] = dist(p,172,397)/fw;
         v[28] = dist(p, chinLeft(), chinRight())/fw;
         v[29] = Math.abs(p.get(152).y()-p.get(17).y())/fh;
-        v[30] = (p.get( chinTip() ).z()-p.get(152).z())/fw;
+        v[30] = (p.get(152).z()-p.get(1).z())/fw;
         v[31] = Math.abs(v[8]-v[9]);
         v[32] = Math.abs(v[6]-v[7]);
         v[33] = Math.abs(v[19]-v[20]);
@@ -427,17 +427,14 @@ public class FaceStudioActivity extends AppCompatActivity {
         v[36] = (p.get(397).y()-p.get(172).y())/fw;
         v[37] = (p.get(1).z()-p.get(168).z())/fw;
         v[38] = (p.get(9).z()-p.get(168).z())/fw;
-        v[39] = (p.get(152).z()-p.get(1).z())/fw;
+        v[39] = (p.get(152).z()-p.get(168).z())/fw;
         return v;
     }
 
     private int irisIndexLeft() { return 469; }
     private int irisIndexRight() { return 474; }
-    private int lipsLowerLeft() { return 17; }
-    private int lipsLowerRight() { return 17; }
     private int chinLeft() { return 150; }
     private int chinRight() { return 379; }
-    private int chinTip() { return 152; }
 
     private String buildReport(double[] avg,double[] sd,int accepted,int total,int failed) {
         StringBuilder sb = new StringBuilder();
