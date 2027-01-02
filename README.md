@@ -4,7 +4,7 @@
 
 # inZOI Face Studio для Android и Windows
 
-Управляй мимикой и движениями головы своего ZOI с камеры Android. Для создания ZOI по фото в тестовой версии 2.3.0 используется только Face Studio Connector. Ссылки ниже ведут на стабильный выпуск.
+Управляй мимикой и движениями головы своего ZOI с камеры Android. Для создания ZOI по фото в версии 2.3.0 используется только Face Studio Connector. Мод экспериментальный. Перед применением сохрани копию персонажа.
 
 **[Скачать для Android · APK](https://github.com/JIbIC/inZOI-Face-Studio/releases/latest/download/app-release.apk)** · **[Скачать Bridge для Windows x64 · EXE](https://github.com/JIbIC/inZOI-Face-Studio/releases/latest/download/FaceStudioBridge-Setup-x64.exe)**
 
