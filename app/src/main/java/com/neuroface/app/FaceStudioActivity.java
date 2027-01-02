@@ -315,7 +315,7 @@ public class FaceStudioActivity extends AppCompatActivity {
             @Override
             public void onError(@NonNull ImageCaptureException exception) {
                 runOnUiThread(() -> {
-                    status.setText(I18n.t(this, "Ошибка фото: ") + exception.getMessage());
+                    status.setText(I18n.t(FaceStudioActivity.this, "Ошибка фото: ") + exception.getMessage());
                     captureButton.setEnabled(true);
                 });
             }
