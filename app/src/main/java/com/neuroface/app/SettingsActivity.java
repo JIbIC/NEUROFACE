@@ -58,6 +58,8 @@ public class SettingsActivity extends AppCompatActivity {
         final TextView port=setting(connection,"port",t("Порт"),String.valueOf(prefs.getInt("port",11111)),false,()->{});
         ((View)port.getParent()).setOnClickListener(v->editValue(port,"port",t("Порт"),true));
 
+        divider(connection);
+        option(connection,"port",t("Формат передачи"),"protocol",new String[]{"Live Link Face v6","NEUROFACE JSON"},new String[]{"live","json"},"live",false);
         LinearLayout video=card(14);
         LinearLayout videoTitle=row(video,"video",false,48);videoTitle.setClickable(false);
         videoTitle.addView(StudioUi.text(this,t("Видео"),18,StudioUi.WHITE,true),new LinearLayout.LayoutParams(0,-2,1));

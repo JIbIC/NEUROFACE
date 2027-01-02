@@ -46,6 +46,11 @@ jobs:
           javac -d /tmp/neuroface-tests app/src/main/java/com/neuroface/app/PreviewGeometry.java tests/PreviewGeometryTest.java
           java -cp /tmp/neuroface-tests com.neuroface.app.PreviewGeometryTest
 
+      - name: Verify Live Link v6 over loopback UDP
+        run: |
+          javac -d /tmp/neuroface-tests app/src/main/java/com/neuroface/app/{LiveFace,FaceSender}.java tests/LiveFaceTest.java
+          java -cp /tmp/neuroface-tests com.neuroface.app.LiveFaceTest
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
@@ -60,20 +65,20 @@ jobs:
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && '1.6.1' || github.ref_name }}
-          name: NEUROFACE ${{ github.ref == 'refs/heads/main' && 'v1.6.1' || github.ref_name }}
+          tag_name: ${{ github.ref == 'refs/heads/main' && '1.7.0' || github.ref_name }}
+          name: NEUROFACE ${{ github.ref == 'refs/heads/main' && 'v1.7.0' || github.ref_name }}
           generate_release_notes: false
           body: |
-            ## inZOI Face Studio 1.6.1
+            ## inZOI Face Studio 1.7.0
 
             Android-инструмент для анализа геометрии лица и facial capture.
 
-            ### Новое в версии 1.6.1
-            - Камера выводит видео независимо от скорости распознавания лица.
-            - Настройки источника, разрешения и целевой частоты применяются на обеих вкладках.
-            - При запуске показываются выбранное камерой разрешение и измеренная частота кадров. Доступные режимы зависят от устройства.
-            - Качество управляет разрешением анализа и сжатием JPEG.
-            - Вторая вкладка переименована в «Создание своего ZOI».
+            ### Новое в версии 1.7.0
+            - Экспериментальная отправка Live Link Face v6 по UDP с именем NEUROFACE. Формат выбран по умолчанию.
+            - Мимика, поворот головы и оценка направления взгляда. Высовывание языка и вращение глаз вокруг оси взгляда не определяются.
+            - Укажите IP компьютера и порт приёмника (по умолчанию 11111), откройте захват лица в игре и нажмите «Начать сканирование».
+            - Счётчик UDP показывает локальную отправку. Обнаружение в inZOI требует проверки в игре.
+            - Для прежнего приёмника выберите NEUROFACE JSON в настройках.
 
             ### Что внутри
             - Анализ до 6 фотографий лица с разных ракурсов.

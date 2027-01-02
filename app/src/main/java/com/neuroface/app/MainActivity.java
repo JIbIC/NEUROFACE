@@ -56,6 +56,17 @@ public class MainActivity extends AppCompatActivity {
     private volatile String targetIp="192.168.0.36";
     private volatile int targetPort=11111;
     private volatile int streamGeneration;
+    private volatile FaceSender sender;
+    private boolean live;
+    private String deviceId;
+    private long clockOrigin;
+    private int countedSession=-1, sent;
+    private long nextUpdate;
+    private void stopStream(){
+        streaming=false;streamGeneration++;
+        FaceSender prior=sender;sender=null;
+        if(prior!=null)prior.close();
+    }
     private long lastTimestamp;
     private boolean ready;
     private String uiLanguage;
@@ -151,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
         if(hasCameraPermission())configureCamera();
     }
     @Override protected void onPause(){
-        active=false;streaming=false;streamGeneration++;ready=false;generation++;
+        active=false;stopStream();ready=false;generation++;
         surface.reset(generation);updateScan();
         unbind();
         super.onPause();
@@ -167,7 +178,7 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean current(int g){return active&&!destroyed&&generation==g;}
     private void configureCamera(){
-        final int g=++generation;surface.reset(g);ready=false;streaming=false;streamGeneration++;updateScan();
+        final int g=++generation;surface.reset(g);ready=false;stopStream();updateScan();
         showStatus(t("Инициализация камеры…"));
         unbind();
         CameraSettings config=new CameraSettings(this);
@@ -181,7 +192,7 @@ public class MainActivity extends AppCompatActivity {
                 landmarker=FaceLandmarker.createFromOptions(this,FaceLandmarker.FaceLandmarkerOptions.builder()
                     .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL).build())
                     .setMinFaceDetectionConfidence(confidence).setMinFacePresenceConfidence(confidence).setMinTrackingConfidence(confidence)
-                    .setRunningMode(RunningMode.VIDEO).setNumFaces(1).setOutputFaceBlendshapes(true)
+                    .setRunningMode(RunningMode.VIDEO).setNumFaces(1).setOutputFaceBlendshapes(true).setOutputFacialTransformationMatrixes(true)
                     .build());
                 lastTimestamp=0;frameReady=false;
                 runOnUiThread(()->{if(current(g)&&analysis!=null)enableTracking();});
@@ -242,16 +253,48 @@ public class MainActivity extends AppCompatActivity {
             if(!frameReady){frameReady=true;runOnUiThread(()->{if(current(g))enableTracking();});}
             if(streaming){
                 int session=streamGeneration;
-                networkExecutor.execute(()->{if(streaming&&session==streamGeneration)sendFaceResult(result,System.currentTimeMillis());});
+                FaceSender output=sender;
+                if(output!=null)networkExecutor.execute(()->sendFrame(result,time,session,output));
             }
         }catch(Exception e){
             frameReady=false;
-            runOnUiThread(()->{if(current(g)){surface.reset(g);streaming=false;streamGeneration++;updateScan();showStatus(t("Ошибка кадра: ")+e.getMessage());}});
+            runOnUiThread(()->{if(current(g)){surface.reset(g);stopStream();updateScan();showStatus(t("Ошибка кадра: ")+e.getMessage());}});
         }finally{image.close();}
     }
-    private void sendFaceResult(FaceLandmarkerResult result,long timestamp){
-        if(!streaming)return;
-        try {
+    private void sendFrame(FaceLandmarkerResult result,long time,int session,FaceSender output){
+        if(!streaming||session!=streamGeneration||output!=sender)return;
+        try{
+            boolean found=!result.faceLandmarks().isEmpty();
+            byte[] data;
+            if(live){
+                LiveFace frame=new LiveFace();
+                if(found){
+                    result.faceBlendshapes().ifPresent(faces->{
+                        if(!faces.isEmpty())faces.get(0).forEach(c->frame.set(c.categoryName(),c.score()));
+                    });
+                    result.facialTransformationMatrixes().ifPresent(m->{if(!m.isEmpty())frame.pose(m.get(0));});
+                }
+                data=frame.encode(deviceId,clockOrigin+time);
+            }else data=legacy(result,clockOrigin+time);
+            if(!streaming||session!=streamGeneration)return;
+            output.send(data);
+            if(countedSession!=session){countedSession=session;sent=0;nextUpdate=0;}
+            int count=++sent;
+            if(time>=nextUpdate){
+                nextUpdate=time+500;
+                runOnUiThread(()->{
+                    if(streaming&&session==streamGeneration)
+                        showStatus((live?"Live Link v6":"JSON")+" · "+targetIp+":"+targetPort+
+                            " · UDP ↑ "+count+(found?"":"\n"+t("Лицо не распознано")));
+                });
+            }
+        }catch(Exception e){
+            runOnUiThread(()->{
+                if(streaming&&session==streamGeneration){stopStream();updateScan();showStatus(t("Сеть: ")+e.getMessage());}
+            });
+        }
+    }
+    private byte[] legacy(FaceLandmarkerResult result,long timestamp)throws Exception {
             JSONObject packet = new JSONObject();
             packet.put("type", "NEUROFACE");
             packet.put("timestamp", timestamp);
@@ -285,8 +328,7 @@ public class MainActivity extends AppCompatActivity {
             }
             packet.put("blendshapes", blendshapes);
 
-            sendUdp(packet.toString());
-        } catch (Exception ignored) {}
+            return packet.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private void showStatus(String s){status.setText(s);status.setVisibility(View.VISIBLE);}
@@ -296,29 +338,25 @@ public class MainActivity extends AppCompatActivity {
     }
     private void toggleStreaming(){
         if(!ready)return;
-        streamGeneration++;
-        if(streaming){streaming=false;status.setVisibility(View.GONE);}
+        if(streaming){stopStream();status.setVisibility(View.GONE);}
         else{
             SharedPreferences p=getSharedPreferences("settings",MODE_PRIVATE);
             targetIp=p.getString("ip","192.168.0.36").trim();targetPort=p.getInt("port",11111);
             if(targetIp.isEmpty()||targetPort<1||targetPort>65535){showStatus(t("Введи IP компьютера"));startActivity(new Intent(this,SettingsActivity.class));return;}
+            live=!"json".equals(p.getString("protocol","live"));
+            deviceId=p.getString("live_device",null);
+            if(deviceId==null){
+                deviceId="$"+java.util.UUID.randomUUID().toString();
+                p.edit().putString("live_device",deviceId).apply();
+            }
+            clockOrigin=System.currentTimeMillis()-SystemClock.elapsedRealtime();
+            streamGeneration++;
+            sender=new FaceSender(targetIp,targetPort);
             streaming=true;showStatus(t("Отправка данных на ")+targetIp+":"+targetPort);
         }updateScan();
     }
-    private void sendUdp(String data){
-        final int session=streamGeneration,port=targetPort;final String host=targetIp;
-        if(networkExecutor.isShutdown())return;
-        {
-            if(!streaming||session!=streamGeneration)return;
-            try(DatagramSocket socket=new DatagramSocket()){
-                byte[] bytes=data.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                InetAddress address=InetAddress.getByName(host);
-                if(streaming&&session==streamGeneration)socket.send(new DatagramPacket(bytes,bytes.length,address,port));
-            }catch(Exception e){runOnUiThread(()->{if(streaming&&session==streamGeneration)showStatus(t("Сеть: ")+e.getMessage());});}
-        }
-    }
     @Override protected void onDestroy(){
-        destroyed=true;active=false;streaming=false;generation++;surface.reset(generation);
+        destroyed=true;active=false;stopStream();generation++;surface.reset(generation);
         unbind();
         cameraExecutor.execute(()->{if(landmarker!=null){landmarker.close();landmarker=null;}});
         cameraExecutor.shutdown();networkExecutor.shutdownNow();super.onDestroy();

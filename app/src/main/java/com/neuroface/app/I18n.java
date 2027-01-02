@@ -40,6 +40,7 @@ public final class I18n {
     }
     private static final java.util.Map<String,String[]> TRANSLATIONS=new java.util.HashMap<>();
     static {
+        add("Формат передачи","Stream format","传输格式","Übertragungsformat","Format du flux","Formato de envío","送信形式","전송 형식");
         add("Главная","Home","首页","Start","Accueil","Inicio","ホーム","홈");
         add("Создание своего ZOI","Create your ZOI","创建自己的 ZOI","Eigenen ZOI erstellen","Créer son ZOI","Crear tu ZOI","自分のZOIを作成","나만의 ZOI 만들기");
         add("Качество анализа и фото","Analysis & photo quality","分析和照片质量","Analyse- und Fotoqualität","Qualité d’analyse et photo","Calidad de análisis y fotos","解析と写真の品質","분석 및 사진 품질");
