@@ -28,13 +28,13 @@ internal sealed class Vision : IDisposable {
         web.Settings.AreDefaultContextMenusEnabled=false;
         web.SetVirtualHostNameToFolderMapping("face-studio.invalid",path,CoreWebView2HostResourceAccessKind.DenyCors);
         web.NavigationStarting+=(_,args)=>args.Cancel=args.Uri!=Origin+"/index.html";
-        web.WebMessageReceived+=(_,args)=>{
+        web.WebMessageReceived+=(sender,args)=>{
             if(args.Source!=Origin+"/index.html"||pending==null)return;
             try{
                 using var doc=JsonDocument.Parse(args.WebMessageAsJson);
                 var msg=doc.RootElement;
                 if(msg.TryGetProperty("error",out var error))throw new IOException("Модель лица: "+error.GetString());
-                pending.TrySetResult(msg.TryGetProperty("ready",out _)?Array.Empty<double>():msg.GetProperty("xy").Deserialize<double[]>()!);
+                pending.TrySetResult(msg.TryGetProperty("ready",out var readyFlag)?Array.Empty<double>():msg.GetProperty("xy").Deserialize<double[]>()!);
             }catch(Exception e){pending.TrySetException(e);}
         };
         var ready=Next();
