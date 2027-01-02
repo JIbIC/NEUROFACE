@@ -158,6 +158,24 @@ public final class I18n {
         add("РОТ И ГУБЫ","MOUTH AND LIPS","嘴与嘴唇","MUND UND LIPPEN","BOUCHE ET LÈVRES","BOCA Y LABIOS","口と唇","입과 입술");
         add("ЧЕЛЮСТЬ И ПОДБОРОДОК","JAW AND CHIN","下颌与下巴","KIEFER UND KINN","MÂCHOIRE ET MENTON","MANDÍBULA Y BARBILLA","顎とあご先","턱과 턱끝");
         add("ГЛУБИНА И ПРОФИЛЬ","DEPTH AND PROFILE","深度与侧面轮廓","TIEFE UND PROFIL","PROFONDEUR ET PROFIL","PROFUNDIDAD Y PERFIL","奥行きと横顔","깊이와 측면");
+
+        add("НАСТРОЙКИ","SETTINGS","设置","EINSTELLUNGEN","PARAMÈTRES","AJUSTES","設定","설정");
+        add("ОТОБРАЖЕНИЕ","DISPLAY","显示","ANZEIGE","AFFICHAGE","PANTALLA","表示","화면");
+        add("ПОДКЛЮЧЕНИЕ","CONNECTION","连接","VERBINDUNG","CONNEXION","CONEXIÓN","接続","연결");
+        add("ВИДЕО","VIDEO","视频","VIDEO","VIDÉO","VÍDEO","ビデオ","비디오");
+        add("КАМЕРА И ОБРАБОТКА","CAMERA AND PROCESSING","相机与处理","KAMERA UND VERARBEITUNG","CAMÉRA ET TRAITEMENT","CÁMARA Y PROCESAMIENTO","カメラと処理","카메라 및 처리");
+        add("Показывать точки на лице","Show face landmarks","显示面部关键点","Gesichtspunkte anzeigen","Afficher les points du visage","Mostrar puntos faciales","顔のランドマークを表示","얼굴 랜드마크 표시");
+        add("Качество обработки","Processing quality","处理质量","Verarbeitungsqualität","Qualité de traitement","Calidad de procesamiento","処理品質","처리 품질");
+        add("Частота кадров","Frame rate","帧率","Bildrate","Fréquence d’images","Frecuencia de fotogramas","フレームレート","프레임 속도");
+        add("Разрешение","Resolution","分辨率","Auflösung","Résolution","Resolución","解像度","해상도");
+        add("Источник камеры","Camera source","摄像头来源","Kameraquelle","Source de la caméra","Fuente de la cámara","カメラソース","카메라 소스");
+        add("Экономное","Power saving","省电","Energiesparend","Économique","Ahorro de energía","省電力","절전");
+        add("Сбалансированное","Balanced","均衡","Ausgewogen","Équilibré","Equilibrado","バランス","균형");
+        add("Высокое","High","高","Hoch","Élevée","Alta","高","높음");
+        add("Фронтальная камера","Front camera","前置摄像头","Frontkamera","Caméra avant","Cámara frontal","フロントカメラ","전면 카메라");
+        add("Основная камера","Rear camera","后置摄像头","Rückkamera","Caméra arrière","Cámara trasera","背面カメラ","후면 카메라");
+        add("Настройки сохранены","Settings saved","设置已保存","Einstellungen gespeichert","Paramètres enregistrés","Ajustes guardados","設定を保存しました","설정이 저장되었습니다");
+        add("Изменения параметров камеры применяются после возврата на главный экран. Доступные FPS и разрешения зависят от камеры устройства.","Camera settings apply when you return to the main screen. Available frame rates and resolutions depend on your device camera.","返回主屏幕后应用相机设置。可用帧率和分辨率取决于设备摄像头。","Kameraeinstellungen werden nach der Rückkehr zum Hauptbildschirm übernommen. Verfügbare Bildraten und Auflösungen hängen von der Gerätekamera ab.","Les réglages de la caméra s’appliquent au retour à l’écran principal. Les fréquences et résolutions disponibles dépendent de la caméra de l’appareil.","Los ajustes de cámara se aplican al volver a la pantalla principal. Las frecuencias y resoluciones disponibles dependen de la cámara del dispositivo.","カメラ設定はメイン画面に戻ると適用されます。利用可能なフレームレートと解像度は端末のカメラによって異なります。","카메라 설정은 메인 화면으로 돌아갈 때 적용됩니다. 사용 가능한 프레임 속도와 해상도는 기기 카메라에 따라 다릅니다.");
     }
     private static void add(String key,String... values){ TRANSLATIONS.put(key,values); }
 }
