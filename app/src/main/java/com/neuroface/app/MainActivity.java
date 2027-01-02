@@ -144,6 +144,7 @@ public class MainActivity extends AppCompatActivity {
         connectionLabel.setLetterSpacing(0.08f);
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
         labelParams.bottomMargin = dp(4);
+        connectionLabel.setVisibility(View.GONE);
         root.addView(connectionLabel, labelParams);
 
         LinearLayout connectionRow = new LinearLayout(this);
@@ -176,6 +177,7 @@ public class MainActivity extends AppCompatActivity {
         connectionRow.addView(portInput, new LinearLayout.LayoutParams(dp(104), dp(52)));
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
         rowParams.bottomMargin = dp(10);
+        connectionRow.setVisibility(View.GONE);
         root.addView(connectionRow, rowParams);
 
         FrameLayout cameraFrame = new FrameLayout(this);
